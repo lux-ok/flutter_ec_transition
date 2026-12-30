@@ -281,6 +281,20 @@ sealed class EcTransition {
   /// * [clipOverflow]: Extra padding captured around the child bounds so
   ///   overflowing `BoxShadow` decorations are preserved in the snapshot.
   ///   Defaults to `24.0`.
+  /// * [scrimColor]: Optional tint overlay applied **only to non-transparent
+  ///   fragment pixels** (`BlendMode.srcATop` inside the single `drawVertices`
+  ///   call) to give fragments visible edges when the source and destination
+  ///   share the same background color — for example, full-screen `Scaffold`
+  ///   transitions in `EcTransitionPageRoute`. Opacity is modulated smoothly by
+  ///   `sin(remaining * π)` (peaking mid-flight, `0.0` at rest and dismissal),
+  ///   and enables subtle per-fragment facet shading while active. Transparent
+  ///   pixels outside rounded corners remain untouched (zero black box).
+  ///   Defaults to `null` (exact untinted child pixels). Recommended settings:
+  ///   a low-alpha dark color for light surfaces (e.g. `Color(0x26000000)` or
+  ///   `colorScheme.onSurface.withValues(alpha: 0.18)`), or a low-alpha light
+  ///   color for dark surfaces (e.g. `Color(0x22FFFFFF)` or
+  ///   `colorScheme.onSurface.withValues(alpha: 0.16)`). Pair with
+  ///   `EcTransitionPageRoute.barrierColor` for full-screen routes.
   /// * [seed]: Deterministic seed controlling fragment layout and motion.
   const factory EcTransition.shatter({
     EcShatterShape shape,
@@ -293,6 +307,7 @@ sealed class EcTransition {
     double translateFactor,
     double fadeStrength,
     double clipOverflow,
+    Color? scrimColor,
     int seed,
   }) = _EcShatterTransition;
 
@@ -703,6 +718,7 @@ sealed class EcTransition {
     double translateFactor = 0.6,
     double fadeStrength = 1.0,
     double clipOverflow = 24.0,
+    Color? scrimColor,
     int seed = 0,
     double? distance,
     double devicePixelRatio = 1.0,
@@ -735,6 +751,7 @@ sealed class EcTransition {
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
       clipOverflow: clipOverflow,
+      scrimColor: scrimColor,
       seed: seed,
       distance: distance,
       devicePixelRatio: devicePixelRatio,

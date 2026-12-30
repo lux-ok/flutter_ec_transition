@@ -14,6 +14,7 @@ final class _EcShatterTransition extends EcTransition {
     this.translateFactor = 0.6,
     this.fadeStrength = 1.0,
     this.clipOverflow = 24.0,
+    this.scrimColor,
     this.seed = 0,
   }) : assert(tileSize > 0.0, 'tileSize must be > 0.0.'),
        assert(scatter >= 0.0, 'scatter must be >= 0.0.'),
@@ -39,6 +40,7 @@ final class _EcShatterTransition extends EcTransition {
   final double translateFactor;
   final double fadeStrength;
   final double clipOverflow;
+  final Color? scrimColor;
   final int seed;
 
   @override
@@ -61,6 +63,7 @@ final class _EcShatterTransition extends EcTransition {
     translateFactor: translateFactor,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
+    scrimColor: scrimColor,
     seed: seed,
     distance: distance,
     devicePixelRatio: View.maybeOf(context)?.devicePixelRatio ?? 1.0,
@@ -80,6 +83,7 @@ final class _EcShatterTransition extends EcTransition {
     required double translateFactor,
     required double fadeStrength,
     required double clipOverflow,
+    required Color? scrimColor,
     required int seed,
     double? distance,
     required double devicePixelRatio,
@@ -97,6 +101,7 @@ final class _EcShatterTransition extends EcTransition {
     translateFactor: translateFactor,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
+    scrimColor: scrimColor,
     seed: seed,
     distance: distance,
     devicePixelRatio: devicePixelRatio,
@@ -117,6 +122,7 @@ final class _EcShatterTransition extends EcTransition {
           translateFactor == other.translateFactor &&
           fadeStrength == other.fadeStrength &&
           clipOverflow == other.clipOverflow &&
+          scrimColor == other.scrimColor &&
           seed == other.seed;
 
   @override
@@ -132,6 +138,7 @@ final class _EcShatterTransition extends EcTransition {
     translateFactor,
     fadeStrength,
     clipOverflow,
+    scrimColor,
     seed,
   );
 }

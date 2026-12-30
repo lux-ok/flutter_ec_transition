@@ -84,7 +84,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | `EcTransition.blur(...)` | `sigma = 12.0`, `scale = 1.0`, `translateFactor`, `fadeStrength = 1.0`, `tileMode = decal` | Child Gaussian focus blur (`ui.ImageFilter.blur`, **not** `BackdropFilter`), removed at rest |
 | `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | Velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
 | `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
-| `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with varying speeds and scale depth |
+| `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with varying speeds, scale depth, and optional fragment tint |
 
 ### Pure-`widgets` Shell Components & Routing (4)
 

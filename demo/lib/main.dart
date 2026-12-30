@@ -420,6 +420,11 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   double _maxScale = 1.35;
   double _rotation = 45.0;
   double _stagger = 0.45;
+  bool _shatterScrim = false;
+
+  Color _shatterScrimColor(ColorScheme scheme) => scheme.onSurface.withValues(
+    alpha: scheme.brightness == .dark ? 0.16 : 0.18,
+  );
 
   @override
   void initState() {
@@ -668,6 +673,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
       clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
     ),
     .shatterTriangle => EcTransition.shatter(
       shape: .triangle,
@@ -680,6 +688,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
       clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
     ),
     .shatterShard => EcTransition.shatter(
       shape: .shard,
@@ -692,6 +703,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
       clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
     ),
     .composeBlurZoom => EcTransition.compose([
       EcTransition.blur(sigma: _sigma, fadeStrength: 0.0),
@@ -742,7 +756,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
         .shatterSquare => 'square',
         .shatterTriangle => 'triangle',
         _ => 'shard',
-      }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},\n)',
+      }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},${_shatterScrim ? '\n  scrimColor: colorScheme.onSurface.withValues(alpha: 0.18),' : ''}\n)',
     .composeBlurZoom =>
       'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    alignment: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
   };
@@ -972,6 +986,15 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           min: 0.0,
           max: 0.8,
           onChanged: (v) => setState(() => _stagger = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('scrimColor (theme contrast)'),
+          subtitle: const Text(
+            'Tint non-transparent fragments with colorScheme.onSurface',
+          ),
+          value: _shatterScrim,
+          onChanged: (v) => setState(() => _shatterScrim = v),
         ),
       ]);
     }
@@ -1490,72 +1513,85 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
     _ => const EcTransition.float(alignment: Alignment.center),
   };
 
-  EcTransition _transitionForPreset(_TransitionPreset preset) =>
-      switch (preset) {
-        .slide => const EcTransition.slide(),
-        .float => const EcTransition.float(scale: 0.9),
-        .zoom => const EcTransition.float(
-          scale: 0.85,
+  EcTransition _transitionForPreset(
+    _TransitionPreset preset,
+    ColorScheme scheme,
+  ) {
+    final shatterScrim = scheme.onSurface.withValues(
+      alpha: scheme.brightness == .dark ? 0.16 : 0.18,
+    );
+    return switch (preset) {
+      .slide => const EcTransition.slide(),
+      .float => const EcTransition.float(scale: 0.9),
+      .zoom => const EcTransition.float(
+        scale: 0.85,
+        alignment: Alignment.center,
+        fadeStrength: 1.0,
+      ),
+      .fade => const EcTransition.fade(),
+      .stretch => const EcTransition.stretch(),
+      .perspective => const EcTransition.perspective(angle: 20.0),
+      .cube => const EcTransition.perspective(
+        angle: -90.0,
+        perspective: 0.0012,
+        oppositeEdge: true,
+      ),
+      .flip => const EcTransition.perspective(
+        angle: 180.0,
+        alignment: Alignment.center,
+        translateFactor: 0.0,
+        hideBack: true,
+      ),
+      .tilt => const EcTransition.perspective(
+        angle: 24.0,
+        scale: 0.94,
+        rotationAxis: .horizontal,
+        alignment: Alignment.bottomCenter,
+        translateFactor: 0.25,
+        fadeStrength: 1.0,
+      ),
+      .rotate => const EcTransition.rotate(angle: 8.0),
+      .wipe => const EcTransition.wipe(),
+      .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
+      .circularReveal => const EcTransition.circularReveal(
+        alignment: Alignment.center,
+      ),
+      .pillReveal => const EcTransition.pillReveal(),
+      .curtain => const EcTransition.curtain(),
+      .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
+      .skew => const EcTransition.skew(),
+      .arc => const EcTransition.arc(angle: 6.0),
+      .shatterSquare => EcTransition.shatter(
+        shape: .square,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .shatterTriangle => EcTransition.shatter(
+        shape: .triangle,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .shatterShard => EcTransition.shatter(
+        shape: .shard,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .composeBlurZoom => const EcTransition.compose([
+        EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
+        EcTransition.float(
+          scale: 0.9,
           alignment: Alignment.center,
           fadeStrength: 1.0,
         ),
-        .fade => const EcTransition.fade(),
-        .stretch => const EcTransition.stretch(),
-        .perspective => const EcTransition.perspective(angle: 20.0),
-        .cube => const EcTransition.perspective(
-          angle: -90.0,
-          perspective: 0.0012,
-          oppositeEdge: true,
-        ),
-        .flip => const EcTransition.perspective(
-          angle: 180.0,
-          alignment: Alignment.center,
-          translateFactor: 0.0,
-          hideBack: true,
-        ),
-        .tilt => const EcTransition.perspective(
-          angle: 24.0,
-          scale: 0.94,
-          rotationAxis: .horizontal,
-          alignment: Alignment.bottomCenter,
-          translateFactor: 0.25,
-          fadeStrength: 1.0,
-        ),
-        .rotate => const EcTransition.rotate(angle: 8.0),
-        .wipe => const EcTransition.wipe(),
-        .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
-        .circularReveal => const EcTransition.circularReveal(
-          alignment: Alignment.center,
-        ),
-        .pillReveal => const EcTransition.pillReveal(),
-        .curtain => const EcTransition.curtain(),
-        .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
-        .skew => const EcTransition.skew(),
-        .arc => const EcTransition.arc(angle: 6.0),
-        .shatterSquare => const EcTransition.shatter(
-          shape: .square,
-          tileSize: 48.0,
-          scatter: 160.0,
-        ),
-        .shatterTriangle => const EcTransition.shatter(
-          shape: .triangle,
-          tileSize: 48.0,
-          scatter: 160.0,
-        ),
-        .shatterShard => const EcTransition.shatter(
-          shape: .shard,
-          tileSize: 48.0,
-          scatter: 160.0,
-        ),
-        .composeBlurZoom => const EcTransition.compose([
-          EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
-          EcTransition.float(
-            scale: 0.9,
-            alignment: Alignment.center,
-            fadeStrength: 1.0,
-          ),
-        ]),
-      };
+      ]),
+    };
+  }
 
   EcTransition _secondaryForPreset(_TransitionPreset preset) =>
       switch (_secondaryMode) {
@@ -1585,14 +1621,25 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       };
 
   void _pushRoute(BuildContext context, _TransitionPreset preset) {
-    final primary = _transitionForPreset(preset);
+    final scheme = Theme.of(context).colorScheme;
+    final primary = _transitionForPreset(preset, scheme);
     final secondary = _secondaryForPreset(preset);
+    final isShatter = const [
+      _TransitionPreset.shatterSquare,
+      _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatterShard,
+    ].contains(preset);
     Navigator.of(context).push(
       EcTransitionPageRoute<void>(
         transition: primary,
         secondaryTransition: secondary,
         direction: _routeDirection,
         transitionDuration: Duration(milliseconds: _durationMs.round()),
+        barrierColor: isShatter
+            ? scheme.scrim.withValues(
+                alpha: scheme.brightness == .dark ? 0.45 : 0.18,
+              )
+            : null,
         builder: (routeContext) => Scaffold(
           appBar: AppBar(title: Text(preset.label)),
           body: Center(

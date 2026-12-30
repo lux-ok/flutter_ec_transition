@@ -1678,6 +1678,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
     required this.translateFactor,
     required this.fadeStrength,
     required this.clipOverflow,
+    required this.scrimColor,
     required this.seed,
     required this.distance,
     required this.devicePixelRatio,
@@ -1696,6 +1697,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
   final double translateFactor;
   final double fadeStrength;
   final double clipOverflow;
+  final Color? scrimColor;
   final int seed;
   final double? distance;
   final double devicePixelRatio;
@@ -1715,6 +1717,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
         translateFactor: translateFactor,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
+        scrimColor: scrimColor,
         seed: seed,
         distance: distance,
         devicePixelRatio: devicePixelRatio,
@@ -1739,6 +1742,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
         translateFactor: translateFactor,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
+        scrimColor: scrimColor,
         seed: seed,
         distance: distance,
         devicePixelRatio: devicePixelRatio,
@@ -1760,6 +1764,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
     required this._translateFactor,
     required this._fadeStrength,
     required this._clipOverflow,
+    required this._scrimColor,
     required this._seed,
     required this._distance,
     required this._devicePixelRatio,
@@ -1776,6 +1781,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
   double _translateFactor;
   double _fadeStrength;
   double _clipOverflow;
+  Color? _scrimColor;
   int _seed;
   double? _distance;
   double _devicePixelRatio;
@@ -1804,6 +1810,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
     required double translateFactor,
     required double fadeStrength,
     required double clipOverflow,
+    required Color? scrimColor,
     required int seed,
     required double? distance,
     required double devicePixelRatio,
@@ -1821,6 +1828,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
     _translateFactor = translateFactor;
     _fadeStrength = fadeStrength;
     _clipOverflow = clipOverflow;
+    _scrimColor = scrimColor;
     _seed = seed;
     _distance = distance;
     _devicePixelRatio = devicePixelRatio;
@@ -1859,6 +1867,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
   @override
   void clearLayers() {
     _fallbackOpacityLayer.layer = null;
+    _verticesPaint.colorFilter = null;
     _disposeSnapshot();
   }
 
@@ -1993,6 +2002,20 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
       _mesh = mesh;
     }
 
+    final scrim = _scrimColor;
+    final hasScrim = scrim != null && scrim.a > 0.0;
+    if (hasScrim) {
+      final effectiveAlpha = (scrim.a * math.sin(r * math.pi)).clamp(0.0, 1.0);
+      _verticesPaint.colorFilter = effectiveAlpha > 0.001
+          ? ui.ColorFilter.mode(
+              scrim.withValues(alpha: effectiveAlpha),
+              ui.BlendMode.srcATop,
+            )
+          : null;
+    } else {
+      _verticesPaint.colorFilter = null;
+    }
+
     final lifespan = 1.0 - _stagger;
     final rel = mesh.relPositions;
     final pos = mesh.positions;
@@ -2009,7 +2032,18 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
       final alpha = (255.0 * (1.0 - _fadeStrength * fadeProgress))
           .round()
           .clamp(0, 255);
-      final color = (alpha << 24) | 0x00FFFFFF;
+      final int rgb;
+      if (hasScrim) {
+        final facetWeight = (i % 5) / 4.0;
+        final shade =
+            (255.0 * (1.0 - 0.10 * math.sin(localR * math.pi) * facetWeight))
+                .round()
+                .clamp(0, 255);
+        rgb = (shade << 16) | (shade << 8) | shade;
+      } else {
+        rgb = 0x00FFFFFF;
+      }
+      final color = (alpha << 24) | rgb;
       final pieceScale = math.max(0.0, 1.0 + (p.targetScale - 1.0) * localR);
       final pieceAngle = p.rotRad * localR;
       final cosA = math.cos(pieceAngle) * pieceScale;

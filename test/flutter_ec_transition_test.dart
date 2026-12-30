@@ -1944,9 +1944,19 @@ void main() {
         seed: 42,
       );
       const c = EcTransition.shatter(shape: .triangle, seed: 42);
+      const d = EcTransition.shatter(
+        shape: .shard,
+        tileSize: 32.0,
+        scatter: 140.0,
+        minScale: 0.1,
+        maxScale: 1.5,
+        scrimColor: Color(0x33000000),
+        seed: 42,
+      );
       expect(a, equals(b));
       expect(a.hashCode, equals(b.hashCode));
       expect(a, isNot(equals(c)));
+      expect(a, isNot(equals(d)));
 
       expect(() => EcTransition.shatter(tileSize: 0.0), throwsAssertionError);
       expect(() => EcTransition.shatter(scatter: -1.0), throwsAssertionError);
@@ -1965,5 +1975,44 @@ void main() {
         throwsAssertionError,
       );
     });
+
+    testWidgets(
+      'shatter scrimColor renders cleanly across active and resting states',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) =>
+                  const EcTransition.shatter(
+                    shape: .triangle,
+                    tileSize: 32.0,
+                    scrimColor: Color(0x33000000),
+                  ).build(
+                    context: context,
+                    animation: controller,
+                    direction: .left,
+                    child: const SizedBox(
+                      width: 160,
+                      height: 100,
+                      child: ColoredBox(color: white),
+                    ),
+                  ),
+            ),
+          ),
+        );
+
+        for (final v in [0.0, 0.25, 0.5, 0.75, 1.0]) {
+          controller.value = v;
+          await tester.pump();
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

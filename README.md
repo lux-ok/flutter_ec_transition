@@ -94,7 +94,7 @@ Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_ec_transition: ^0.1.1
+  flutter_ec_transition: ^0.8.0
 ```
 
 ### From Git (Fallback)
@@ -104,7 +104,7 @@ dependencies:
   flutter_ec_transition:
     git:
       url: https://github.com/lux-ok/flutter_ec_transition.git
-      ref: v0.1.0
+      ref: v0.8.0
 ```
 
 Then import:

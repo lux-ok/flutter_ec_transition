@@ -1,4 +1,4 @@
-## 0.1.1
+## 0.8.0
 
 * Added `EcTransitionPage<T>` (`Page<T>`) for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder`.
 * Rasterized active matrix/translation transitions via `ImageFilter.matrix(..., filterQuality: .low)` to prevent Skia/FreeType subpixel text hinting jitter during motion while preserving zero overhead at rest.

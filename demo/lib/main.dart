@@ -7,8 +7,21 @@ void main() {
 }
 
 /// Interactive gallery app for `flutter_ec_transition`.
-class EcTransitionDemoApp extends StatelessWidget {
+class EcTransitionDemoApp extends StatefulWidget {
   const EcTransitionDemoApp({super.key});
+
+  @override
+  State<EcTransitionDemoApp> createState() => _EcTransitionDemoAppState();
+}
+
+class _EcTransitionDemoAppState extends State<EcTransitionDemoApp> {
+  ThemeMode _themeMode = .system;
+
+  void _toggleTheme(Brightness currentBrightness) {
+    setState(() {
+      _themeMode = currentBrightness == .dark ? .light : .dark;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +29,7 @@ class EcTransitionDemoApp extends StatelessWidget {
     return MaterialApp(
       title: 'flutter_ec_transition Demo',
       debugShowCheckedModeBanner: false,
-      themeMode: .system,
+      themeMode: _themeMode,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: .light),
@@ -25,13 +38,15 @@ class EcTransitionDemoApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: .dark),
       ),
-      home: const _DemoHomePage(),
+      home: _DemoHomePage(onToggleTheme: _toggleTheme),
     );
   }
 }
 
 class _DemoHomePage extends StatefulWidget {
-  const _DemoHomePage();
+  const _DemoHomePage({required this.onToggleTheme});
+
+  final ValueChanged<Brightness> onToggleTheme;
 
   @override
   State<_DemoHomePage> createState() => _DemoHomePageState();
@@ -42,6 +57,7 @@ class _DemoHomePageState extends State<_DemoHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
     final pages = const [
       _PlaygroundTab(),
       _DualSideCardTab(),
@@ -52,6 +68,19 @@ class _DemoHomePageState extends State<_DemoHomePage> {
       appBar: AppBar(
         title: const Text('flutter_ec_transition'),
         centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: brightness == .dark
+                ? 'Switch to light mode'
+                : 'Switch to dark mode',
+            icon: Icon(
+              brightness == .dark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+            ),
+            onPressed: () => widget.onToggleTheme(brightness),
+          ),
+        ],
       ),
       body: IndexedStack(index: _tabIndex, children: pages),
       bottomNavigationBar: NavigationBar(
@@ -99,6 +128,9 @@ enum _TransitionPreset {
   blur('Blur'),
   skew('Skew'),
   arc('Arc'),
+  shatterSquare('Shatter: Square'),
+  shatterTriangle('Shatter: Triangle'),
+  shatterShard('Shatter: Shard'),
   composeBlurZoom('Compose: Blur + Zoom');
 
   const _TransitionPreset(this.label);
@@ -135,6 +167,8 @@ class _PreviewCard extends StatelessWidget {
     required this.icon,
     this.width = 320,
     this.height = 210,
+    this.showShadow = true,
+    this.badge,
   });
 
   final String title;
@@ -143,6 +177,8 @@ class _PreviewCard extends StatelessWidget {
   final IconData icon;
   final double width;
   final double height;
+  final bool showShadow;
+  final String? badge;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -155,20 +191,59 @@ class _PreviewCard extends StatelessWidget {
         end: Alignment.bottomRight,
         colors: colors,
       ),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x28000000),
-          blurRadius: 20,
-          offset: Offset(0, 10),
-        ),
-      ],
+      boxShadow: showShadow
+          ? const [
+              BoxShadow(
+                color: Color(0x28000000),
+                blurRadius: 20,
+                offset: Offset(0, 10),
+              ),
+            ]
+          : null,
     ),
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: .start,
       mainAxisAlignment: .spaceBetween,
       children: [
-        Icon(icon, color: const Color(0xFFFFFFFF), size: 36),
+        Row(
+          mainAxisAlignment: .spaceBetween,
+          crossAxisAlignment: .start,
+          children: [
+            Icon(icon, color: const Color(0xFFFFFFFF), size: 36),
+            if (badge != null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0x55FFFFFF)),
+                ),
+                child: Row(
+                  mainAxisSize: .min,
+                  spacing: 4,
+                  children: [
+                    const Icon(
+                      Icons.touch_app_rounded,
+                      color: Color(0xFFFFFFFF),
+                      size: 14,
+                    ),
+                    Text(
+                      badge!,
+                      style: const TextStyle(
+                        color: Color(0xFFFFFFFF),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
         Column(
           crossAxisAlignment: .start,
           mainAxisSize: .min,
@@ -336,7 +411,20 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   double _skew = 0.25;
   double _arcOffset = 48.0;
   double _startRadius = 48.0;
+  double _endRadius = 20.0;
   double _crossAxisScale = 0.4;
+  double _clipOverflow = 32.0;
+  double _tileSize = 36.0;
+  double _scatter = 120.0;
+  double _minScale = 0.2;
+  double _maxScale = 1.35;
+  double _rotation = 45.0;
+  double _stagger = 0.45;
+  bool _shatterScrim = false;
+
+  Color _shatterScrimColor(ColorScheme scheme) => scheme.onSurface.withValues(
+    alpha: scheme.brightness == .dark ? 0.16 : 0.18,
+  );
 
   @override
   void initState() {
@@ -407,17 +495,23 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           _fadeStrength = 0.0;
         case .wipe:
           _parallaxFactor = 0.0;
+          _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .parallax:
           _parallaxFactor = 0.35;
+          _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .circularReveal:
+          _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .pillReveal:
           _startRadius = 48.0;
+          _endRadius = 20.0;
           _crossAxisScale = 0.4;
+          _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .curtain:
+          _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .blur:
           _sigma = 12.0;
@@ -432,6 +526,16 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           _angle = 6.0;
           _translateFactor = 1.0;
           _fadeStrength = 0.0;
+        case .shatterSquare || .shatterTriangle || .shatterShard:
+          _tileSize = 36.0;
+          _scatter = 120.0;
+          _minScale = 0.2;
+          _maxScale = 1.35;
+          _rotation = 45.0;
+          _stagger = 0.45;
+          _translateFactor = 0.6;
+          _clipOverflow = 32.0;
+          _fadeStrength = 1.0;
         case .composeBlurZoom:
           _sigma = 10.0;
           _scale = 0.9;
@@ -525,14 +629,23 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
     .wipe || .parallax => EcTransition.wipe(
       parallaxFactor: _parallaxFactor,
       fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
     ),
-    .circularReveal => EcTransition.circularReveal(fadeStrength: _fadeStrength),
+    .circularReveal => EcTransition.circularReveal(
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+    ),
     .pillReveal => EcTransition.pillReveal(
       startRadius: _startRadius,
+      endRadius: _endRadius,
       crossAxisScale: _crossAxisScale,
       fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
     ),
-    .curtain => EcTransition.curtain(fadeStrength: _fadeStrength),
+    .curtain => EcTransition.curtain(
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+    ),
     .blur => EcTransition.blur(
       sigma: _sigma,
       scale: _scale,
@@ -548,6 +661,51 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       angle: _angle,
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
+    ),
+    .shatterSquare => EcTransition.shatter(
+      shape: .square,
+      tileSize: _tileSize,
+      scatter: _scatter,
+      minScale: _minScale,
+      maxScale: _maxScale,
+      rotation: _rotation,
+      stagger: _stagger,
+      translateFactor: _translateFactor,
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
+    ),
+    .shatterTriangle => EcTransition.shatter(
+      shape: .triangle,
+      tileSize: _tileSize,
+      scatter: _scatter,
+      minScale: _minScale,
+      maxScale: _maxScale,
+      rotation: _rotation,
+      stagger: _stagger,
+      translateFactor: _translateFactor,
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
+    ),
+    .shatterShard => EcTransition.shatter(
+      shape: .shard,
+      tileSize: _tileSize,
+      scatter: _scatter,
+      minScale: _minScale,
+      maxScale: _maxScale,
+      rotation: _rotation,
+      stagger: _stagger,
+      translateFactor: _translateFactor,
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+      scrimColor: _shatterScrim
+          ? _shatterScrimColor(Theme.of(context).colorScheme)
+          : null,
     ),
     .composeBlurZoom => EcTransition.compose([
       EcTransition.blur(sigma: _sigma, fadeStrength: 0.0),
@@ -580,19 +738,25 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
     .rotate =>
       'const EcTransition.rotate(\n  scale: ${_fmt(_scale)},\n  angle: ${_fmt(_angle)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .wipe || .parallax =>
-      'const EcTransition.wipe(\n  parallaxFactor: ${_fmt(_parallaxFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.wipe(\n  parallaxFactor: ${_fmt(_parallaxFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .circularReveal =>
-      'const EcTransition.circularReveal(\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.circularReveal(\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .pillReveal =>
-      'const EcTransition.pillReveal(\n  startRadius: ${_fmt(_startRadius)},\n  crossAxisScale: ${_fmt(_crossAxisScale)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.pillReveal(\n  startRadius: ${_fmt(_startRadius)},\n  endRadius: ${_fmt(_endRadius)},\n  crossAxisScale: ${_fmt(_crossAxisScale)},\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .curtain =>
-      'const EcTransition.curtain(\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.curtain(\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .blur =>
       'const EcTransition.blur(\n  sigma: ${_fmt(_sigma)},\n  scale: ${_fmt(_scale)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .skew =>
       'const EcTransition.skew(\n  skew: ${_fmt(_skew)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .arc =>
       'const EcTransition.arc(\n  arcOffset: ${_fmt(_arcOffset)},\n  angle: ${_fmt(_angle)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+    .shatterSquare || .shatterTriangle || .shatterShard =>
+      'const EcTransition.shatter(\n  shape: .${switch (_preset) {
+        .shatterSquare => 'square',
+        .shatterTriangle => 'triangle',
+        _ => 'shard',
+      }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},${_shatterScrim ? '\n  scrimColor: colorScheme.onSurface.withValues(alpha: 0.18),' : ''}\n)',
     .composeBlurZoom =>
       'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    alignment: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
   };
@@ -619,6 +783,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _TransitionPreset.rotate,
       _TransitionPreset.skew,
       _TransitionPreset.arc,
+      _TransitionPreset.shatterSquare,
+      _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatterShard,
     ].contains(_preset)) {
       items.add(
         _LabeledSlider(
@@ -731,11 +898,103 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           onChanged: (v) => setState(() => _startRadius = v),
         ),
         _LabeledSlider(
+          label: 'endRadius',
+          value: _endRadius,
+          min: 0.0,
+          max: 48.0,
+          onChanged: (v) => setState(() => _endRadius = v),
+        ),
+        _LabeledSlider(
           label: 'crossAxisScale',
           value: _crossAxisScale,
           min: 0.0,
           max: 1.0,
           onChanged: (v) => setState(() => _crossAxisScale = v),
+        ),
+      ]);
+    }
+    if (const [
+      _TransitionPreset.wipe,
+      _TransitionPreset.parallax,
+      _TransitionPreset.circularReveal,
+      _TransitionPreset.pillReveal,
+      _TransitionPreset.curtain,
+      _TransitionPreset.shatterSquare,
+      _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatterShard,
+    ].contains(_preset)) {
+      items.add(
+        _LabeledSlider(
+          label: 'clipOverflow',
+          value: _clipOverflow,
+          min: 0.0,
+          max: 64.0,
+          onChanged: (v) => setState(() => _clipOverflow = v),
+        ),
+      );
+    }
+    if (const [
+      _TransitionPreset.shatterSquare,
+      _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatterShard,
+    ].contains(_preset)) {
+      items.addAll([
+        _LabeledSlider(
+          label: 'tileSize',
+          value: _tileSize,
+          min: 18.0,
+          max: 80.0,
+          onChanged: (v) => setState(() => _tileSize = v),
+        ),
+        _LabeledSlider(
+          label: 'scatter',
+          value: _scatter,
+          min: 0.0,
+          max: 240.0,
+          onChanged: (v) => setState(() => _scatter = v),
+        ),
+        _LabeledSlider(
+          label: 'minScale',
+          value: _minScale,
+          min: 0.0,
+          max: 1.0,
+          onChanged: (v) => setState(() {
+            _minScale = v;
+            if (_maxScale < v) _maxScale = v;
+          }),
+        ),
+        _LabeledSlider(
+          label: 'maxScale',
+          value: _maxScale,
+          min: 0.5,
+          max: 2.0,
+          onChanged: (v) => setState(() {
+            _maxScale = v;
+            if (_minScale > v) _minScale = v;
+          }),
+        ),
+        _LabeledSlider(
+          label: 'rotation (deg)',
+          value: _rotation,
+          min: 0.0,
+          max: 180.0,
+          onChanged: (v) => setState(() => _rotation = v),
+        ),
+        _LabeledSlider(
+          label: 'stagger',
+          value: _stagger,
+          min: 0.0,
+          max: 0.8,
+          onChanged: (v) => setState(() => _stagger = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('scrimColor (theme contrast)'),
+          subtitle: const Text(
+            'Tint non-transparent fragments with colorScheme.onSurface',
+          ),
+          value: _shatterScrim,
+          onChanged: (v) => setState(() => _shatterScrim = v),
         ),
       ]);
     }
@@ -920,13 +1179,26 @@ enum _CrossFadePreset {
   blurToWipe(
     'Blur → Wipe',
     EcTransition.blur(sigma: 12.0),
-    EcTransition.wipe(parallaxFactor: 0.35),
+    EcTransition.wipe(parallaxFactor: 0.35, clipOverflow: 32.0),
     true,
   ),
   blurToCircle(
     'Blur → Circle',
     EcTransition.blur(sigma: 10.0),
-    EcTransition.circularReveal(alignment: Alignment.center),
+    EcTransition.circularReveal(
+      alignment: Alignment.center,
+      clipOverflow: 32.0,
+    ),
+    true,
+  ),
+  shatterToFloat(
+    'Shatter → Float',
+    EcTransition.shatter(shape: .triangle, tileSize: 32.0),
+    EcTransition.float(
+      scale: 0.88,
+      alignment: Alignment.center,
+      fadeStrength: 1.0,
+    ),
     true,
   ),
   slidePush('Slide Push', EcTransition.slide(), null, true);
@@ -944,6 +1216,55 @@ enum _CrossFadePreset {
   final bool oppositeDirection;
 }
 
+enum _CustomSideEffect {
+  fade('Fade', EcTransition.fade()),
+  slide('Slide', EcTransition.slide()),
+  float(
+    'Zoom',
+    EcTransition.float(
+      scale: 0.85,
+      alignment: Alignment.center,
+      fadeStrength: 1.0,
+    ),
+  ),
+  flip(
+    '3D Flip',
+    EcTransition.perspective(
+      angle: 180.0,
+      alignment: Alignment.center,
+      translateFactor: 0.0,
+      hideBack: true,
+    ),
+  ),
+  wipe('Wipe', EcTransition.wipe(parallaxFactor: 0.3, clipOverflow: 32.0)),
+  circle(
+    'Circle',
+    EcTransition.circularReveal(
+      alignment: Alignment.center,
+      clipOverflow: 32.0,
+    ),
+  ),
+  pill('Pill', EcTransition.pillReveal(endRadius: 20.0, clipOverflow: 32.0)),
+  curtain('Curtain', EcTransition.curtain(clipOverflow: 32.0)),
+  blur('Blur', EcTransition.blur(sigma: 12.0)),
+  shatterSquare(
+    'Shatter □',
+    EcTransition.shatter(shape: .square, tileSize: 34.0),
+  ),
+  shatterTriangle(
+    'Shatter △',
+    EcTransition.shatter(shape: .triangle, tileSize: 34.0),
+  ),
+  shatterShard(
+    'Shatter Shard',
+    EcTransition.shatter(shape: .shard, tileSize: 34.0),
+  );
+
+  const _CustomSideEffect(this.label, this.transition);
+  final String label;
+  final EcTransition transition;
+}
+
 class _DualSideCardTab extends StatefulWidget {
   const _DualSideCardTab();
 
@@ -953,105 +1274,194 @@ class _DualSideCardTab extends StatefulWidget {
 
 class _DualSideCardTabState extends State<_DualSideCardTab> {
   _CrossFadePreset _preset = .flip;
+  bool _useCustom = false;
+  _CustomSideEffect _customFirst = .shatterTriangle;
+  _CustomSideEffect _customSecond = .circle;
   AxisDirection _direction = .left;
   bool _showSecond = false;
   bool _oppositeDirection = true;
+  bool _showShadow = true;
+  double _durationMs = 1000.0;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.all(20),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Column(
-          crossAxisAlignment: .stretch,
-          spacing: 16,
-          children: [
-            _StageBox(
-              child: MouseRegion(
-                onEnter: (_) => setState(() => _showSecond = true),
-                onExit: (_) => setState(() => _showSecond = false),
-                child: GestureDetector(
-                  onTap: () => setState(() => _showSecond = !_showSecond),
-                  child: SizedBox(
-                    width: 340,
-                    height: 220,
-                    child: EcTransitionCrossFade(
-                      showSecond: _showSecond,
-                      firstTransition: _preset.first,
-                      secondTransition: _preset.second,
-                      direction: _direction,
-                      oppositeDirection: _oppositeDirection,
-                      duration: const Duration(milliseconds: 500),
-                      firstChild: const _PreviewCard(
-                        width: 340,
-                        height: 220,
-                        title: 'Front Face',
-                        subtitle: 'Hover or tap to transition',
-                        colors: [Color(0xFF0EA5E9), Color(0xFF6366F1)],
-                        icon: Icons.credit_card_rounded,
-                      ),
-                      secondChild: const _PreviewCard(
-                        width: 340,
-                        height: 220,
-                        title: 'Back Face',
-                        subtitle: 'Frame-locked: a + b == 1.0',
-                        colors: [Color(0xFFF97316), Color(0xFFEC4899)],
-                        icon: Icons.verified_rounded,
+  Widget build(BuildContext context) {
+    final firstTransition = _useCustom
+        ? _customFirst.transition
+        : _preset.first;
+    final secondTransition = _useCustom
+        ? _customSecond.transition
+        : _preset.second;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: 16,
+            children: [
+              _StageBox(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => setState(() => _showSecond = true),
+                  onExit: (_) => setState(() => _showSecond = false),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _showSecond = !_showSecond),
+                    child: SizedBox(
+                      width: 340,
+                      height: 220,
+                      child: EcTransitionCrossFade(
+                        showSecond: _showSecond,
+                        firstTransition: firstTransition,
+                        secondTransition: secondTransition,
+                        direction: _direction,
+                        oppositeDirection: _oppositeDirection,
+                        duration: Duration(milliseconds: _durationMs.round()),
+                        firstChild: _PreviewCard(
+                          width: 340,
+                          height: 220,
+                          title: 'Front Face',
+                          subtitle: 'Hover or tap to transition',
+                          colors: const [Color(0xFF0EA5E9), Color(0xFF6366F1)],
+                          icon: Icons.credit_card_rounded,
+                          showShadow: _showShadow,
+                          badge: 'Hover me',
+                        ),
+                        secondChild: _PreviewCard(
+                          width: 340,
+                          height: 220,
+                          title: 'Back Face',
+                          subtitle: 'Frame-locked: a + b == 1.0',
+                          colors: const [Color(0xFFF97316), Color(0xFFEC4899)],
+                          icon: Icons.verified_rounded,
+                          showShadow: _showShadow,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: .center,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => setState(() => _showSecond = !_showSecond),
-                  icon: const Icon(Icons.flip_rounded),
-                  label: Text(_showSecond ? 'Show Front' : 'Show Back'),
-                ),
-              ],
-            ),
-            Text('Presets', style: Theme.of(context).textTheme.titleSmall),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final preset in _CrossFadePreset.values)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: .center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => setState(() => _showSecond = !_showSecond),
+                    icon: const Icon(Icons.flip_rounded),
+                    label: Text(_showSecond ? 'Show Front' : 'Show Back'),
+                  ),
+                ],
+              ),
+              Text('Presets', style: Theme.of(context).textTheme.titleSmall),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in _CrossFadePreset.values)
+                    ChoiceChip(
+                      label: Text(preset.label),
+                      selected: !_useCustom && _preset == preset,
+                      onSelected: (_) => setState(() {
+                        _useCustom = false;
+                        _preset = preset;
+                        _oppositeDirection = preset.oppositeDirection;
+                        _showShadow = preset != .cube;
+                      }),
+                    ),
                   ChoiceChip(
-                    label: Text(preset.label),
-                    selected: _preset == preset,
+                    label: const Text('Custom (Mix & Match)'),
+                    selected: _useCustom,
                     onSelected: (_) => setState(() {
-                      _preset = preset;
-                      _oppositeDirection = preset.oppositeDirection;
+                      _useCustom = true;
+                      _showShadow = true;
                     }),
                   ),
+                ],
+              ),
+              Text(
+                'EcTransitionCrossFade supports freely combining any two EcTransition effects (including compose/custom), not only these presets.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (_useCustom) ...[
+                Text(
+                  'Front exit (firstTransition)',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final fx in _CustomSideEffect.values)
+                      ChoiceChip(
+                        label: Text(fx.label),
+                        selected: _customFirst == fx,
+                        onSelected: (_) => setState(() => _customFirst = fx),
+                      ),
+                  ],
+                ),
+                Text(
+                  'Back enter (secondTransition)',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final fx in _CustomSideEffect.values)
+                      ChoiceChip(
+                        label: Text(fx.label),
+                        selected: _customSecond == fx,
+                        onSelected: (_) => setState(() => _customSecond = fx),
+                      ),
+                  ],
+                ),
               ],
-            ),
-            Text('Direction', style: Theme.of(context).textTheme.titleSmall),
-            SegmentedButton<AxisDirection>(
-              segments: [
-                for (final dir in AxisDirection.values)
-                  ButtonSegment(value: dir, label: Text(_directionLabel(dir))),
-              ],
-              selected: {_direction},
-              onSelectionChanged: (s) => setState(() => _direction = s.first),
-            ),
-            SwitchListTile(
-              title: const Text('oppositeDirection'),
-              subtitle: const Text('Flip second child direction automatically'),
-              value: _oppositeDirection,
-              onChanged: (v) => setState(() => _oppositeDirection = v),
-            ),
-          ],
+              Text('Direction', style: Theme.of(context).textTheme.titleSmall),
+              SegmentedButton<AxisDirection>(
+                segments: [
+                  for (final dir in AxisDirection.values)
+                    ButtonSegment(
+                      value: dir,
+                      label: Text(_directionLabel(dir)),
+                    ),
+                ],
+                selected: {_direction},
+                onSelectionChanged: (s) => setState(() => _direction = s.first),
+              ),
+              _LabeledSlider(
+                label: 'Duration (ms)',
+                value: _durationMs,
+                min: 200,
+                max: 2000,
+                divisions: 18,
+                onChanged: (v) => setState(() => _durationMs = v),
+              ),
+              SwitchListTile(
+                title: const Text('oppositeDirection'),
+                subtitle: const Text(
+                  'Flip second child direction automatically',
+                ),
+                value: _oppositeDirection,
+                onChanged: (v) => setState(() => _oppositeDirection = v),
+              ),
+              SwitchListTile(
+                title: const Text('Show card shadow'),
+                subtitle: const Text(
+                  'Disabled by default for 3D Cube to avoid edge-on shadow slivers',
+                ),
+                value: _showShadow,
+                onChanged: (v) => setState(() => _showShadow = v),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // =============================================================================
@@ -1083,69 +1493,105 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
   _TransitionPreset _preset = .wipe;
   AxisDirection _routeDirection = .right;
   _RouteSecondaryMode _secondaryMode = .auto;
+  double _durationMs = 1000.0;
 
   EcTransition _selectedTransition() => switch (_preset) {
-    .wipe => const EcTransition.wipe(parallaxFactor: 0.35),
-    .pillReveal => const EcTransition.pillReveal(),
-    .circularReveal => const EcTransition.circularReveal(),
-    .curtain => const EcTransition.curtain(),
+    .wipe => const EcTransition.wipe(parallaxFactor: 0.35, clipOverflow: 24.0),
+    .pillReveal => const EcTransition.pillReveal(
+      endRadius: 20.0,
+      clipOverflow: 24.0,
+    ),
+    .circularReveal => const EcTransition.circularReveal(clipOverflow: 24.0),
+    .curtain => const EcTransition.curtain(clipOverflow: 24.0),
     .blur => const EcTransition.blur(),
     .slide => const EcTransition.slide(),
     .arc => const EcTransition.arc(angle: 6.0),
+    .shatterTriangle => const EcTransition.shatter(
+      shape: .triangle,
+      tileSize: 32.0,
+    ),
     _ => const EcTransition.float(alignment: Alignment.center),
   };
 
-  EcTransition _transitionForPreset(_TransitionPreset preset) =>
-      switch (preset) {
-        .slide => const EcTransition.slide(),
-        .float => const EcTransition.float(scale: 0.9),
-        .zoom => const EcTransition.float(
-          scale: 0.85,
+  EcTransition _transitionForPreset(
+    _TransitionPreset preset,
+    ColorScheme scheme,
+  ) {
+    final shatterScrim = scheme.onSurface.withValues(
+      alpha: scheme.brightness == .dark ? 0.16 : 0.18,
+    );
+    return switch (preset) {
+      .slide => const EcTransition.slide(),
+      .float => const EcTransition.float(scale: 0.9),
+      .zoom => const EcTransition.float(
+        scale: 0.85,
+        alignment: Alignment.center,
+        fadeStrength: 1.0,
+      ),
+      .fade => const EcTransition.fade(),
+      .stretch => const EcTransition.stretch(),
+      .perspective => const EcTransition.perspective(angle: 20.0),
+      .cube => const EcTransition.perspective(
+        angle: -90.0,
+        perspective: 0.0012,
+        oppositeEdge: true,
+      ),
+      .flip => const EcTransition.perspective(
+        angle: 180.0,
+        alignment: Alignment.center,
+        translateFactor: 0.0,
+        hideBack: true,
+      ),
+      .tilt => const EcTransition.perspective(
+        angle: 24.0,
+        scale: 0.94,
+        rotationAxis: .horizontal,
+        alignment: Alignment.bottomCenter,
+        translateFactor: 0.25,
+        fadeStrength: 1.0,
+      ),
+      .rotate => const EcTransition.rotate(angle: 8.0),
+      .wipe => const EcTransition.wipe(),
+      .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
+      .circularReveal => const EcTransition.circularReveal(
+        alignment: Alignment.center,
+      ),
+      .pillReveal => const EcTransition.pillReveal(),
+      .curtain => const EcTransition.curtain(),
+      .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
+      .skew => const EcTransition.skew(),
+      .arc => const EcTransition.arc(angle: 6.0),
+      .shatterSquare => EcTransition.shatter(
+        shape: .square,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .shatterTriangle => EcTransition.shatter(
+        shape: .triangle,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .shatterShard => EcTransition.shatter(
+        shape: .shard,
+        tileSize: 48.0,
+        scatter: 160.0,
+        clipOverflow: 0.0,
+        scrimColor: shatterScrim,
+      ),
+      .composeBlurZoom => const EcTransition.compose([
+        EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
+        EcTransition.float(
+          scale: 0.9,
           alignment: Alignment.center,
           fadeStrength: 1.0,
         ),
-        .fade => const EcTransition.fade(),
-        .stretch => const EcTransition.stretch(),
-        .perspective => const EcTransition.perspective(angle: 20.0),
-        .cube => const EcTransition.perspective(
-          angle: -90.0,
-          perspective: 0.0012,
-          oppositeEdge: true,
-        ),
-        .flip => const EcTransition.perspective(
-          angle: 180.0,
-          alignment: Alignment.center,
-          translateFactor: 0.0,
-          hideBack: true,
-        ),
-        .tilt => const EcTransition.perspective(
-          angle: 24.0,
-          scale: 0.94,
-          rotationAxis: .horizontal,
-          alignment: Alignment.bottomCenter,
-          translateFactor: 0.25,
-          fadeStrength: 1.0,
-        ),
-        .rotate => const EcTransition.rotate(angle: 8.0),
-        .wipe => const EcTransition.wipe(),
-        .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
-        .circularReveal => const EcTransition.circularReveal(
-          alignment: Alignment.center,
-        ),
-        .pillReveal => const EcTransition.pillReveal(),
-        .curtain => const EcTransition.curtain(),
-        .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
-        .skew => const EcTransition.skew(),
-        .arc => const EcTransition.arc(angle: 6.0),
-        .composeBlurZoom => const EcTransition.compose([
-          EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
-          EcTransition.float(
-            scale: 0.9,
-            alignment: Alignment.center,
-            fadeStrength: 1.0,
-          ),
-        ]),
-      };
+      ]),
+    };
+  }
 
   EcTransition _secondaryForPreset(_TransitionPreset preset) =>
       switch (_secondaryMode) {
@@ -1175,14 +1621,25 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       };
 
   void _pushRoute(BuildContext context, _TransitionPreset preset) {
-    final primary = _transitionForPreset(preset);
+    final scheme = Theme.of(context).colorScheme;
+    final primary = _transitionForPreset(preset, scheme);
     final secondary = _secondaryForPreset(preset);
+    final isShatter = const [
+      _TransitionPreset.shatterSquare,
+      _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatterShard,
+    ].contains(preset);
     Navigator.of(context).push(
       EcTransitionPageRoute<void>(
         transition: primary,
         secondaryTransition: secondary,
         direction: _routeDirection,
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: Duration(milliseconds: _durationMs.round()),
+        barrierColor: isShatter
+            ? scheme.scrim.withValues(
+                alpha: scheme.brightness == .dark ? 0.45 : 0.18,
+              )
+            : null,
         builder: (routeContext) => Scaffold(
           appBar: AppBar(title: Text(preset.label)),
           body: Center(
@@ -1225,6 +1682,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       _TransitionPreset.blur,
       _TransitionPreset.slide,
       _TransitionPreset.arc,
+      _TransitionPreset.shatterTriangle,
     ];
 
     return SingleChildScrollView(
@@ -1246,7 +1704,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                   maintainState: _maintainState,
                   direction: _direction,
                   transition: _selectedTransition(),
-                  duration: const Duration(milliseconds: 400),
+                  duration: Duration(milliseconds: _durationMs.round()),
                   child: const _StatefulDemoBadge(),
                 ),
               ),
@@ -1291,6 +1749,14 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                 ),
                 value: _maintainState,
                 onChanged: (v) => setState(() => _maintainState = v),
+              ),
+              _LabeledSlider(
+                label: 'Duration (ms) — Widget & Route',
+                value: _durationMs,
+                min: 200,
+                max: 2000,
+                divisions: 18,
+                onChanged: (v) => setState(() => _durationMs = v),
               ),
               const Divider(),
               Text(

@@ -13,6 +13,19 @@ part 'transitions/slide_transitions.dart';
 part 'transitions/transform_3d_transitions.dart';
 part 'transitions/reveal_transitions.dart';
 part 'transitions/dynamic_transitions.dart';
+part 'transitions/shatter_transition.dart';
+
+/// Fragment geometry used by [EcTransition.shatter].
+enum EcShatterShape {
+  /// Axis-aligned square/tile fragments (2 triangles moving as a single block).
+  square,
+
+  /// Grid cells split along alternating diagonals into independent triangles.
+  triangle,
+
+  /// Deterministically jittered irregular triangular glass-like shards.
+  shard,
+}
 
 /// Signature for a custom widget transition driven by a standard Flutter
 /// [Animation] (`0.0` = closed/dismissed, `1.0` = open/completed) and an
@@ -150,36 +163,61 @@ sealed class EcTransition {
   // ---------------------------------------------------------------------------
 
   /// Directional rectangular clip reveal expanding from [direction]'s edge,
-  /// with optional inner-content parallax offset and fade.
+  /// with optional inner-content parallax offset, fade, and overflow margin.
   ///
   /// * [parallaxFactor]: Inner translation multiplier relative to the child's
   ///   size (when `distance` is `null`) or to `distance` (when provided).
   ///   Defaults to `0.0` (pure wipe with no inner shift).
+  /// * [clipOverflow]: Extra padding (in logical pixels) added around all four
+  ///   sides of the clip region so overflowing `BoxShadow` decorations are not
+  ///   hard-clipped or popped in at rest. Defaults to `0.0`.
   const factory EcTransition.wipe({
     double parallaxFactor,
     double fadeStrength,
+    double clipOverflow,
   }) = _EcWipeTransition;
 
   /// Expanding circular reveal clipped from [alignment] (defaults to
   /// [direction]'s edge) out to the farthest corner.
+  ///
+  /// * [clipOverflow]: Extra padding (in logical pixels) added around the
+  ///   child bounds so overflowing `BoxShadow` decorations are included in the
+  ///   circular reveal. Defaults to `0.0`.
   const factory EcTransition.circularReveal({
     AlignmentGeometry? alignment,
     double minRadius,
     double fadeStrength,
+    double clipOverflow,
   }) = _EcCircularRevealTransition;
 
   /// Rounded-pill morph reveal expanding from [alignment] to the full bounds.
+  ///
+  /// * [endRadius]: Corner radius at `animation.value == 1.0`. Defaults to
+  ///   `0.0`. Match the child's corner radius to prevent corner shadows from
+  ///   flashing inside the clip.
+  /// * [clipOverflow]: Extra padding (in logical pixels) added around all four
+  ///   sides of the clip region so overflowing `BoxShadow` decorations are not
+  ///   hard-clipped. Defaults to `0.0`.
   const factory EcTransition.pillReveal({
     double startRadius,
+    double endRadius,
     double crossAxisScale,
     AlignmentGeometry? alignment,
     double fadeStrength,
+    double clipOverflow,
   }) = _EcPillRevealTransition;
 
   /// Center-out split rectangular reveal along [axis] (defaults to the axis of
   /// [direction]).
-  const factory EcTransition.curtain({Axis? axis, double fadeStrength}) =
-      _EcCurtainTransition;
+  ///
+  /// * [clipOverflow]: Extra padding (in logical pixels) added around all four
+  ///   sides of the clip region so overflowing `BoxShadow` decorations are not
+  ///   hard-clipped. Defaults to `0.0`.
+  const factory EcTransition.curtain({
+    Axis? axis,
+    double fadeStrength,
+    double clipOverflow,
+  }) = _EcCurtainTransition;
 
   // ---------------------------------------------------------------------------
   // Optical & Kinetic transitions
@@ -216,6 +254,62 @@ sealed class EcTransition {
     double angle,
     double fadeStrength,
   }) = _EcArcTransition;
+
+  /// Snapshot-based fragment shatter transition that splits the child into
+  /// square, triangular, or irregular shard pieces flying at varying speeds,
+  /// delays, rotations, and target scales in a single `drawVertices` call.
+  ///
+  /// Captures a single `ui.Image` snapshot when leaving rest (`value < 1.0`)
+  /// and disposes it immediately upon returning to rest (`value >= 1.0`),
+  /// detaching, or disposing. Falls back to an opacity fade when the child
+  /// does not support rasterization (e.g., `PlatformView`).
+  ///
+  /// * [shape]: Fragment geometry ([EcShatterShape.square],
+  ///   [EcShatterShape.triangle], or [EcShatterShape.shard]).
+  /// * [tileSize]: Approximate edge length of each grid cell in logical pixels
+  ///   (`> 0.0`). Defaults to `40.0`.
+  /// * [scatter]: Maximum outward radial scatter distance in logical pixels
+  ///   (`>= 0.0`). Defaults to `120.0`.
+  /// * [minScale] / [maxScale]: Range of per-piece target scales when
+  ///   dismissed (`0.0 <= minScale <= maxScale`). Values `< 1.0` recede while
+  ///   values `> 1.0` fly toward the viewer. Defaults to `0.2` and `1.35`.
+  /// * [rotation]: Maximum per-piece rotation in degrees. Defaults to `45.0`.
+  /// * [stagger]: Fraction of animation duration spent staggering piece start
+  ///   times (`0.0` to `0.85`). Defaults to `0.45`.
+  /// * [translateFactor]: Directional drift multiplier. Defaults to `0.6`.
+  /// * [fadeStrength]: Fade intensity (`0.0` to `1.0`). Defaults to `1.0`.
+  /// * [clipOverflow]: Extra padding captured around the child bounds so
+  ///   overflowing `BoxShadow` decorations are preserved in the snapshot.
+  ///   Defaults to `24.0`.
+  /// * [scrimColor]: Optional tint overlay applied **only to non-transparent
+  ///   fragment pixels** (`BlendMode.srcATop` inside the single `drawVertices`
+  ///   call) to give fragments visible edges when the source and destination
+  ///   share the same background color — for example, full-screen `Scaffold`
+  ///   transitions in `EcTransitionPageRoute`. Opacity is modulated smoothly by
+  ///   `sin(remaining * π)` (peaking mid-flight, `0.0` at rest and dismissal),
+  ///   and enables subtle per-fragment facet shading while active. Transparent
+  ///   pixels outside rounded corners remain untouched (zero black box).
+  ///   Defaults to `null` (exact untinted child pixels). Recommended settings:
+  ///   a low-alpha dark color for light surfaces (e.g. `Color(0x26000000)` or
+  ///   `colorScheme.onSurface.withValues(alpha: 0.18)`), or a low-alpha light
+  ///   color for dark surfaces (e.g. `Color(0x22FFFFFF)` or
+  ///   `colorScheme.onSurface.withValues(alpha: 0.16)`). Pair with
+  ///   `EcTransitionPageRoute.barrierColor` for full-screen routes.
+  /// * [seed]: Deterministic seed controlling fragment layout and motion.
+  const factory EcTransition.shatter({
+    EcShatterShape shape,
+    double tileSize,
+    double scatter,
+    double minScale,
+    double maxScale,
+    double rotation,
+    double stagger,
+    double translateFactor,
+    double fadeStrength,
+    double clipOverflow,
+    Color? scrimColor,
+    int seed,
+  }) = _EcShatterTransition;
 
   // ---------------------------------------------------------------------------
   // Instance API
@@ -416,6 +510,7 @@ sealed class EcTransition {
     required AxisDirection direction,
     double parallaxFactor = 0.0,
     double fadeStrength = 0.0,
+    double clipOverflow = 0.0,
     double? distance,
     required Widget child,
   }) {
@@ -423,11 +518,13 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcWipeTransition._buildWidget(
       animation: animation,
       direction: direction,
       parallaxFactor: parallaxFactor,
       fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
       distance: distance,
       child: child,
     );
@@ -440,6 +537,7 @@ sealed class EcTransition {
     AlignmentGeometry? alignment,
     double minRadius = 0.0,
     double fadeStrength = 0.0,
+    double clipOverflow = 0.0,
     required Widget child,
   }) {
     assert(minRadius >= 0.0, 'minRadius must be >= 0.0.');
@@ -447,6 +545,7 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcCircularRevealTransition._buildWidget(
       animation: animation,
       resolvedAlignment: _resolveAlignmentWithoutContext(
@@ -455,6 +554,7 @@ sealed class EcTransition {
       ),
       minRadius: minRadius,
       fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
       child: child,
     );
   }
@@ -464,12 +564,15 @@ sealed class EcTransition {
     required Animation<double> animation,
     required AxisDirection direction,
     double startRadius = 48.0,
+    double endRadius = 0.0,
     double crossAxisScale = 0.4,
     AlignmentGeometry? alignment,
     double fadeStrength = 0.0,
+    double clipOverflow = 0.0,
     required Widget child,
   }) {
     assert(startRadius >= 0.0, 'startRadius must be >= 0.0.');
+    assert(endRadius >= 0.0, 'endRadius must be >= 0.0.');
     assert(
       crossAxisScale >= 0.0 && crossAxisScale <= 1.0,
       'crossAxisScale must be between 0.0 and 1.0.',
@@ -478,16 +581,19 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcPillRevealTransition._buildWidget(
       animation: animation,
       direction: direction,
       startRadius: startRadius,
+      endRadius: endRadius,
       crossAxisScale: crossAxisScale,
       resolvedAlignment: _resolveAlignmentWithoutContext(
         alignment,
         _edgeAlignment(direction),
       ),
       fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
       child: child,
     );
   }
@@ -498,16 +604,19 @@ sealed class EcTransition {
     required AxisDirection direction,
     Axis? axis,
     double fadeStrength = 0.0,
+    double clipOverflow = 0.0,
     required Widget child,
   }) {
     assert(
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcCurtainTransition._buildWidget(
       animation: animation,
       axis: axis ?? axisDirectionToAxis(direction),
       fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
       child: child,
     );
   }
@@ -590,6 +699,62 @@ sealed class EcTransition {
       angle: angle,
       fadeStrength: fadeStrength,
       distance: distance,
+      child: child,
+    );
+  }
+
+  /// Builds a snapshot-based fragment shatter transition directly from
+  /// [animation].
+  static Widget buildShatter({
+    required Animation<double> animation,
+    required AxisDirection direction,
+    EcShatterShape shape = EcShatterShape.square,
+    double tileSize = 40.0,
+    double scatter = 120.0,
+    double minScale = 0.2,
+    double maxScale = 1.35,
+    double rotation = 45.0,
+    double stagger = 0.45,
+    double translateFactor = 0.6,
+    double fadeStrength = 1.0,
+    double clipOverflow = 24.0,
+    Color? scrimColor,
+    int seed = 0,
+    double? distance,
+    double devicePixelRatio = 1.0,
+    required Widget child,
+  }) {
+    assert(tileSize > 0.0, 'tileSize must be > 0.0.');
+    assert(scatter >= 0.0, 'scatter must be >= 0.0.');
+    assert(minScale >= 0.0, 'minScale must be >= 0.0.');
+    assert(maxScale >= minScale, 'maxScale must be >= minScale.');
+    assert(
+      stagger >= 0.0 && stagger <= 0.85,
+      'stagger must be between 0.0 and 0.85.',
+    );
+    assert(
+      fadeStrength >= 0.0 && fadeStrength <= 1.0,
+      'fadeStrength must be between 0.0 and 1.0.',
+    );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
+    assert(devicePixelRatio > 0.0, 'devicePixelRatio must be > 0.0.');
+    return _EcShatterTransition._buildWidget(
+      animation: animation,
+      direction: direction,
+      shape: shape,
+      tileSize: tileSize,
+      scatter: scatter,
+      minScale: minScale,
+      maxScale: maxScale,
+      rotation: rotation,
+      stagger: stagger,
+      translateFactor: translateFactor,
+      fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
+      scrimColor: scrimColor,
+      seed: seed,
+      distance: distance,
+      devicePixelRatio: devicePixelRatio,
       child: child,
     );
   }

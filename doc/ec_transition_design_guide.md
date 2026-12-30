@@ -10,6 +10,7 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
 - **Paint-only animation ticks**: Animation listener callbacks may call `markNeedsPaint()` and `markNeedsSemanticsUpdate()` (and `markNeedsCompositingBitsUpdate()` only when compositing status flips) — never `markNeedsLayout()` or widget rebuilds.
 - **Isolate layer handles**: Manage every pushed layer (`OpacityLayer`, `ClipRectLayer`, `ClipRRectLayer`, `ClipPathLayer`, `ImageFilterLayer`) via `LayerHandle<T>` and clear unused handles to `null` immediately and in `dispose()`.
 - **Smooth rasterization during active motion**: Matrix/translation transforms (`slide`, `float`, `perspective`, `rotate`, `stretch`, `skew`, `arc`, parallax `wipe`, and moving/scaling `blur`) rasterize through `ImageFilterLayer` with `ui.ImageFilter.matrix(..., filterQuality: .low)` while `!isAtRest` so Skia/FreeType does not jitter glyphs by re-hinting text every frame on desktop renderers. All filter layers are cleared immediately at rest (`animation.value == 1.0`) for native sharp text and zero GPU overhead.
+- **Snapshot-based fragment transitions**: Effects that split the child into independent pieces (`shatter`) capture a single `ui.Image` snapshot via `OffsetLayer.toImageSync` on leaving rest, render all fragments in a single `Canvas.drawVertices` call using pre-allocated typed arrays (`Float32List` / `Int32List`), check `supportsRasterization()` with a clean opacity fallback for non-rasterizable children (e.g. `PlatformView`), and immediately call `image.dispose()` at rest (`value >= 1.0`), `detach()`, and `dispose()`.
 
 ## 2. Zero Resting Overhead (Idle Fast Path)
 
@@ -26,6 +27,7 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
 - **Overshoot curve safety**: Curves such as `Curves.easeOutBack` produce values outside `[0.0, 1.0]`.
   - Clamp opacity to `[0.0, 1.0]`.
   - Clamp clip progress (`wipe`, `curtain`, `pillReveal`, `circularReveal`) to `[0.0, 1.0]`.
+  - Clip transitions accept `clipOverflow >= 0.0` (and `pillReveal.endRadius >= 0.0`) so overflowing `BoxShadow` decorations are not hard-clipped or popped in at rest.
   - Clamp blur `sigma` with `math.max(0.0, ...)`.
   - Clamp `math.sin` phase inputs (`skew`, `arc`) to `[0.0, 1.0]`.
   - Allow geometric transforms (`slide`, `float`, `rotate`, `perspective`) to overshoot naturally.

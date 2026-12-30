@@ -9,7 +9,17 @@ void main() {
       await tester.pumpWidget(const EcTransitionDemoApp());
       await tester.pumpAndSettle();
 
-      // Tab 1: Playground
+      // Toggle light/dark mode
+      final darkToggle = find.byIcon(Icons.dark_mode_rounded);
+      final lightToggle = find.byIcon(Icons.light_mode_rounded);
+      if (darkToggle.evaluate().isNotEmpty) {
+        await tester.tap(darkToggle);
+      } else {
+        await tester.tap(lightToggle);
+      }
+      await tester.pumpAndSettle();
+
+      // Tab 1: Playground (cube + shatter triangle)
       expect(find.text('EcTransition'), findsOneWidget);
       final cubeChip = find.text('3D Cube (recipe)');
       await tester.ensureVisible(cubeChip);
@@ -17,10 +27,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('oppositeEdge: true'), findsOneWidget);
 
-      // Tab 2: Dual-Side Card
+      final shatterChip = find.text('Shatter: Triangle');
+      await tester.ensureVisible(shatterChip);
+      await tester.tap(shatterChip);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('EcTransition.shatter('), findsOneWidget);
+
+      // Tab 2: Dual-Side Card (Hover me + Custom mix & match)
       await tester.tap(find.text('Dual-Side Card'));
       await tester.pumpAndSettle();
       expect(find.text('Front Face'), findsOneWidget);
+      expect(find.text('Hover me'), findsOneWidget);
+      expect(
+        find.textContaining('freely combining any two EcTransition effects'),
+        findsOneWidget,
+      );
+      final customChip = find.text('Custom (Mix & Match)');
+      await tester.ensureVisible(customChip);
+      await tester.tap(customChip);
+      await tester.pumpAndSettle();
+      expect(find.text('Front exit (firstTransition)'), findsOneWidget);
+      expect(find.text('Back enter (secondTransition)'), findsOneWidget);
       final showBackBtn = find.text('Show Back');
       await tester.ensureVisible(showBackBtn);
       await tester.tap(showBackBtn);

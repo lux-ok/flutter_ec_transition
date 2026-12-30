@@ -1,5 +1,6 @@
-# Internal planning notes & standalone demo app excluded from pub.dev archive
+# Internal planning notes, README-only animated media & standalone demo app excluded from pub.dev archive
 doc/todo.md
+/doc/media/
 /demo/
 .directory
 *.iml

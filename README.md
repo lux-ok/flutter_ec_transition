@@ -4,9 +4,25 @@
 [![CI](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml/badge.svg)](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lux-ok/flutter_ec_transition/blob/main/LICENSE)
 
-High-performance, zero-rebuild declarative widget transitions, dual-side cross-fade/flip switchers, and page routes for Flutter — 16 orthogonal `const` transition constructors powered by specialized `RenderProxyBox` engines with **zero third-party dependencies** (pure `widgets` layer).
+Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven transitions for Flutter — **zero third-party dependencies** (pure `widgets` layer).
+
+### What You Can Build
+
+- **Animated panels & banners**: Show or hide any widget with `EcAnimatedTransition` (optional `State` preservation when hidden).
+- **Dual-side flip, cube & mixed cards**: Frame-locked (`a + b == 1.0`) 3D flips, 3D cubes, or any custom exit/enter pair with `EcTransitionCrossFade`.
+- **Page routes & `go_router` navigation**: Drop-in `EcTransitionPageRoute<T>` and `EcTransitionPage<T>` with optional secondary parallax/cube transitions.
+- **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AxisDirection, double? distance)` for seamless drag scrubbing.
+- **17 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), plus `compose` and `custom`.
 
 ### Live Interactive Demo → [lux-ok.github.io/flutter_ec_transition](https://lux-ok.github.io/flutter_ec_transition/)
+
+| Shatter · Square | Shatter · Triangle |
+| :---: | :---: |
+| ![Shatter Square](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_square.webp) | ![Shatter Triangle](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_triangle.webp) |
+
+| Dual-Side 3D Cube | Mix & Match: Shard → Circle |
+| :---: | :---: |
+| ![Dual-Side 3D Cube](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_3d_cube.webp) | ![Shard Shatter to Circular Reveal](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_shatter_circle.webp) |
 
 | Playground | Dual-Side Card | Widgets & Route |
 | :---: | :---: | :---: |
@@ -26,7 +42,7 @@ High-performance, zero-rebuild declarative widget transitions, dual-side cross-f
 
 ---
 
-## Available Transitions (16 Orthogonal Constructors)
+## Available Transitions (17 Orthogonal Constructors)
 
 ### Core & Composition (3)
 
@@ -56,18 +72,19 @@ High-performance, zero-rebuild declarative widget transitions, dual-side cross-f
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
-| `EcTransition.wipe(...)` | `parallaxFactor = 0.0`, `fadeStrength = 0.0` | Edge-to-edge `ClipRect` reveal with optional inner parallax offset |
-| `EcTransition.circularReveal(...)` | `alignment`, `minRadius = 0.0`, `fadeStrength = 0.0` | Expanding circular `ClipPath` with cached `Path` and fast squared-distance hit-testing |
-| `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `crossAxisScale = 0.4`, `alignment`, `fadeStrength = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
-| `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0` | Center-out split `ClipRect` reveal along `axis` (defaults to `direction`'s axis) |
+| `EcTransition.wipe(...)` | `parallaxFactor = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Edge-to-edge `ClipRect` reveal with optional inner parallax offset & shadow overflow margin |
+| `EcTransition.circularReveal(...)` | `alignment`, `minRadius = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Expanding circular `ClipPath` with cached `Path` and fast squared-distance hit-testing |
+| `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `endRadius = 0.0`, `crossAxisScale = 0.4`, `alignment`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
+| `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Center-out split `ClipRect` reveal along `axis` (defaults to `direction`'s axis) |
 
-### Optical & Kinetic (3)
+### Optical & Kinetic (4)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
 | `EcTransition.blur(...)` | `sigma = 12.0`, `scale = 1.0`, `translateFactor`, `fadeStrength = 1.0`, `tileMode = decal` | Child Gaussian focus blur (`ui.ImageFilter.blur`, **not** `BackdropFilter`), removed at rest |
 | `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | Velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
 | `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
+| `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with varying speeds, scale depth, and optional fragment tint |
 
 ### Pure-`widgets` Shell Components & Routing (4)
 
@@ -78,7 +95,7 @@ High-performance, zero-rebuild declarative widget transitions, dual-side cross-f
 | `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition` |
 | `EcTransitionPage<T>` | Pure-`widgets` `Page<T>` for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder` |
 
-Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`).
+Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`, `buildShatter`).
 
 ---
 
@@ -94,7 +111,7 @@ Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_ec_transition: ^0.8.0
+  flutter_ec_transition: ^0.8.1
 ```
 
 ### From Git (Fallback)
@@ -104,7 +121,7 @@ dependencies:
   flutter_ec_transition:
     git:
       url: https://github.com/lux-ok/flutter_ec_transition.git
-      ref: v0.8.0
+      ref: v0.8.1
 ```
 
 Then import:
@@ -203,6 +220,22 @@ const EcTransition.compose([
   EcTransition.blur(sigma: 8.0, fadeStrength: 0.0),
   EcTransition.float(scale: 0.92, alignment: Alignment.center, fadeStrength: 1.0),
 ]);
+
+// Fragment shatter with independent triangles & varying depth scales
+const EcTransition.shatter(
+  shape: .triangle,
+  tileSize: 36.0,
+  scatter: 120.0,
+  minScale: 0.2,
+  maxScale: 1.35,
+);
+
+// Shadowed rounded card clip reveal without hard-clipped shadow pop-in
+const EcTransition.pillReveal(
+  startRadius: 48.0,
+  endRadius: 20.0,
+  clipOverflow: 32.0,
+);
 ```
 
 * When `distance` is `null`, translation scales relative to the child's own width or height.

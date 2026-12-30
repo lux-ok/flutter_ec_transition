@@ -1,0 +1,87 @@
+name: Publish to pub.dev
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify before publish
+    runs-on: ubuntu-latest
+    outputs:
+      package_exists: ${{ steps.check_pub.outputs.package_exists }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          flutter pub get
+          flutter pub get --directory example
+          if [ -d demo ]; then
+            flutter pub get --directory demo
+          fi
+
+      - name: Check formatting
+        run: |
+          if [ -d demo ]; then
+            dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/ demo/lib/ demo/test/
+          else
+            dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/
+          fi
+
+      - name: Analyze root package
+        run: flutter analyze
+
+      - name: Run root tests
+        run: flutter test
+
+      - name: Analyze example app
+        working-directory: example
+        run: flutter analyze
+
+      - name: Run example tests
+        working-directory: example
+        run: flutter test
+
+      - name: Analyze demo app
+        if: ${{ hashFiles('demo/pubspec.yaml') != '' }}
+        working-directory: demo
+        run: flutter analyze
+
+      - name: Run demo tests
+        if: ${{ hashFiles('demo/pubspec.yaml') != '' }}
+        working-directory: demo
+        run: flutter test
+
+      - name: Check if package exists on pub.dev
+        id: check_pub
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://pub.dev/api/packages/flutter_ec_transition)
+          if [ "$STATUS" = "200" ]; then
+            echo "package_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "package_exists=false" >> "$GITHUB_OUTPUT"
+            echo "Package is not yet published on pub.dev (HTTP $STATUS). Skipping automated publish until initial manual flutter pub publish is completed."
+          fi
+
+  publish:
+    name: Publish to pub.dev
+    needs: verify
+    if: needs.verify.outputs.package_exists == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      use-flutter: true

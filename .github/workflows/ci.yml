@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Format, Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          flutter pub get
+          flutter pub get --directory example
+          if [ -d demo ]; then
+            flutter pub get --directory demo
+          fi
+
+      - name: Check formatting
+        run: |
+          if [ -d demo ]; then
+            dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/ demo/lib/ demo/test/
+          else
+            dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/
+          fi
+
+      - name: Analyze root package
+        run: flutter analyze
+
+      - name: Run root tests
+        run: flutter test
+
+      - name: Analyze example app
+        working-directory: example
+        run: flutter analyze
+
+      - name: Run example tests
+        working-directory: example
+        run: flutter test
+
+      - name: Analyze demo app
+        if: ${{ hashFiles('demo/pubspec.yaml') != '' }}
+        working-directory: demo
+        run: flutter analyze
+
+      - name: Run demo tests
+        if: ${{ hashFiles('demo/pubspec.yaml') != '' }}
+        working-directory: demo
+        run: flutter test
+
+  main-branch-guard:
+    name: Enforce Release Flow (dev -> main)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    steps:
+      - name: Verify PR originates from dev
+        run: |
+          if [ "${{ github.head_ref }}" != "dev" ] || [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "::error::main only accepts release merges from the dev branch in ${{ github.repository }}. Received '${{ github.event.pull_request.head.repo.full_name }}:${{ github.head_ref }}'."
+            exit 1
+          fi
+          echo "Release flow check passed: merging dev -> main."

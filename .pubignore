@@ -1,0 +1,11 @@
+# Internal planning notes & standalone demo app excluded from pub.dev archive
+doc/todo.md
+/demo/
+.directory
+*.iml
+
+# Local build & generated doc outputs
+build/
+example/build/
+example/pubspec.lock
+doc/api/

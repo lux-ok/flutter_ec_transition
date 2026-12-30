@@ -1,1 +1,1460 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_ec_transition/flutter_ec_transition.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _BuildCounter extends StatelessWidget {
+  const _BuildCounter({required this.onBuild, required this.child});
+
+  final VoidCallback onBuild;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    onBuild();
+    return child;
+  }
+}
+
+class _StatefulProbe extends StatefulWidget {
+  const _StatefulProbe({required this.onInitState});
+
+  final VoidCallback onInitState;
+
+  @override
+  State<_StatefulProbe> createState() => _StatefulProbeState();
+}
+
+class _StatefulProbeState extends State<_StatefulProbe> {
+  int count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onInitState();
+    count = 42;
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('COUNT:$count');
+}
+
+void main() {
+  const blue = Color(0xFF2196F3);
+  const red = Color(0xFFF44336);
+  const green = Color(0xFF4CAF50);
+  const orange = Color(0xFFFF9800);
+  const white = Color(0xFFFFFFFF);
+
+  Widget wrap(Widget child) => Directionality(
+    textDirection: .ltr,
+    child: Align(alignment: .topLeft, child: child),
+  );
+
+  // ===========================================================================
+  // Core distance / reverse animation tests
+  // ===========================================================================
+
+  testWidgets(
+    'EcTransition.slide supports fractional and fixed pixel distance',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.5,
+      );
+      addTearDown(controller.dispose);
+      final boxKey = GlobalKey();
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => const EcTransition.slide().build(
+              context: context,
+              animation: controller,
+              direction: .left,
+              child: SizedBox(key: boxKey, width: 200, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, -100.0);
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => const EcTransition.slide().build(
+              context: context,
+              animation: controller,
+              direction: .left,
+              distance: 80.0,
+              child: SizedBox(key: boxKey, width: 200, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, -40.0);
+    },
+  );
+
+  testWidgets(
+    'EcTransition.float defaults translateFactor to 0 without distance and 1 with distance',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+      final boxKey = GlobalKey();
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => const EcTransition.float().build(
+              context: context,
+              animation: controller,
+              direction: .left,
+              child: SizedBox(key: boxKey, width: 200, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, 0.0);
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => const EcTransition.float().build(
+              context: context,
+              animation: controller,
+              direction: .left,
+              distance: 120.0,
+              child: SizedBox(key: boxKey, width: 200, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, -120.0);
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.float(translateFactor: 0.0).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  distance: 120.0,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, 0.0);
+    },
+  );
+
+  testWidgets(
+    'EcTransition.custom receives distance and ReverseAnimation shifts away with negative distance',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+      final reverse = ReverseAnimation(controller);
+      final boxKey = GlobalKey();
+
+      double? seenNullDistance = -1;
+      double? seenPixelDistance;
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                EcTransition.custom((
+                  context,
+                  animation,
+                  direction,
+                  distance,
+                  child,
+                ) {
+                  seenNullDistance = distance;
+                  return child;
+                }).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: const SizedBox(width: 100, height: 100),
+                ),
+          ),
+        ),
+      );
+      expect(seenNullDistance, isNull);
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                EcTransition.custom((
+                  context,
+                  animation,
+                  direction,
+                  distance,
+                  child,
+                ) {
+                  seenPixelDistance = distance;
+                  return child;
+                }).build(
+                  context: context,
+                  animation: reverse,
+                  direction: .left,
+                  distance: -160.0,
+                  child: const SizedBox(width: 100, height: 100),
+                ),
+          ),
+        ),
+      );
+      expect(seenPixelDistance, -160.0);
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) => const EcTransition.slide().build(
+              context: context,
+              animation: reverse,
+              direction: .left,
+              distance: -160.0,
+              child: SizedBox(key: boxKey, width: 300, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, 0.0);
+
+      controller.value = 1.0;
+      await tester.pump();
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, 160.0);
+    },
+  );
+
+  // ===========================================================================
+  // Performance invariants
+  // ===========================================================================
+
+  final allBuiltInTransitions = <(String, EcTransition)>[
+    ('slide', const EcTransition.slide(fadeStrength: 0.5)),
+    ('float', const EcTransition.float(fadeStrength: 0.5)),
+    ('fade', const EcTransition.fade(minOpacity: 0.2)),
+    ('stretch', const EcTransition.stretch(fadeStrength: 0.5)),
+    ('perspective', const EcTransition.perspective(fadeStrength: 0.5)),
+    ('rotate', const EcTransition.rotate(fadeStrength: 0.5)),
+    ('wipe', const EcTransition.wipe(parallaxFactor: 0.3, fadeStrength: 0.5)),
+    ('circularReveal', const EcTransition.circularReveal(fadeStrength: 0.5)),
+    ('pillReveal', const EcTransition.pillReveal(fadeStrength: 0.5)),
+    ('curtain', const EcTransition.curtain(fadeStrength: 0.5)),
+    ('blur', const EcTransition.blur()),
+    ('skew', const EcTransition.skew(fadeStrength: 0.5)),
+    ('arc', const EcTransition.arc(angle: 8.0, fadeStrength: 0.5)),
+    (
+      'compose',
+      const EcTransition.compose([
+        EcTransition.blur(sigma: 6.0, fadeStrength: 0.0),
+        EcTransition.float(
+          scale: 0.9,
+          alignment: Alignment.center,
+          fadeStrength: 0.5,
+        ),
+      ]),
+    ),
+  ];
+
+  testWidgets(
+    'zero per-frame widget rebuilds across all built-in transitions',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in allBuiltInTransitions) {
+        var buildCount = 0;
+        controller.value = 0.0;
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey(name),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: _BuildCounter(
+                    onBuild: () => buildCount++,
+                    child: const SizedBox(width: 200, height: 100),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(buildCount, 1, reason: '$name initial build');
+
+        for (final value in const [0.25, 0.5, 0.75, 1.0, 0.5, 0.0]) {
+          controller.value = value;
+          await tester.pump();
+          expect(buildCount, 1, reason: '$name rebuilt child at value=$value');
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'preserves child State without GlobalKey across full animation lifecycle',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in const <(String, EcTransition)>[
+        ('slide', EcTransition.slide()),
+        ('fade', EcTransition.fade()),
+        ('blur', EcTransition.blur()),
+        ('wipe', EcTransition.wipe()),
+        ('pillReveal', EcTransition.pillReveal()),
+        ('circularReveal', EcTransition.circularReveal()),
+      ]) {
+        var initCount = 0;
+        controller.value = 0.0;
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('state_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(
+                    width: 200,
+                    height: 100,
+                    child: _StatefulProbe(onInitState: () => initCount++),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        for (final value in const [0.5, 1.0, 0.5, 0.0, 1.0]) {
+          controller.value = value;
+          await tester.pump();
+        }
+
+        expect(initCount, 1, reason: '$name reparented child');
+        final state = tester.state<_StatefulProbeState>(
+          find.byType(_StatefulProbe),
+        );
+        expect(state.count, 42, reason: '$name lost child state');
+      }
+    },
+  );
+
+  testWidgets(
+    'zero compositing and identity transform at rest (value == 1.0)',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 1.0,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in allBuiltInTransitions) {
+        final boxKey = GlobalKey();
+        controller.value = 1.0;
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('rest_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final childBox = tester.renderObject<RenderBox>(find.byKey(boxKey));
+        RenderObject? cursor = childBox.parent;
+        var checkedAny = false;
+        while (cursor != null && cursor is RenderProxyBox) {
+          if (cursor.runtimeType.toString().startsWith('_RenderEc')) {
+            checkedAny = true;
+            expect(
+              // ignore: invalid_use_of_protected_member
+              cursor.alwaysNeedsCompositing,
+              isFalse,
+              reason: '$name kept compositing enabled at rest',
+            );
+          }
+          cursor = cursor.parent;
+        }
+        expect(checkedAny, isTrue, reason: '$name render object not found');
+        expect(
+          childBox.getTransformTo(null),
+          Matrix4.identity(),
+          reason: '$name transform not identity at rest',
+        );
+      }
+    },
+  );
+
+  // ===========================================================================
+  // Overshoot & multi-direction smoke tests
+  // ===========================================================================
+
+  testWidgets(
+    'all transitions handle all 4 directions and overshoot values safely',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        lowerBound: -0.2,
+        upperBound: 1.2,
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in allBuiltInTransitions) {
+        for (final direction in AxisDirection.values) {
+          await tester.pumpWidget(
+            wrap(
+              KeyedSubtree(
+                key: ValueKey('${name}_$direction'),
+                child: Builder(
+                  builder: (context) => transition.build(
+                    context: context,
+                    animation: controller,
+                    direction: direction,
+                    child: const SizedBox(width: 200, height: 100),
+                  ),
+                ),
+              ),
+            ),
+          );
+          for (final value in const [-0.15, 0.0, 0.5, 1.0, 1.15]) {
+            controller.value = value;
+            await tester.pump();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '$name ($direction) threw at value=$value',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  // ===========================================================================
+  // Enhanced existing-constructor properties & geometry verification
+  // ===========================================================================
+
+  testWidgets('float supports custom alignment (centered zoom)', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.5,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) =>
+              const EcTransition.float(
+                scale: 0.5,
+                alignment: Alignment.center,
+              ).build(
+                context: context,
+                animation: controller,
+                direction: .left,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(25.0, 0.001));
+  });
+
+  testWidgets(
+    'perspective supports oppositeEdge (cube), hideBack (flip), and rotationAxis (tilt)',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.5,
+      );
+      addTearDown(controller.dispose);
+      final cubeKey = GlobalKey();
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.perspective(
+                  angle: -90.0,
+                  perspective: 0.0,
+                  oppositeEdge: true,
+                  translateFactor: 1.0,
+                ).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: cubeKey, width: 200, height: 100),
+                ),
+          ),
+        ),
+      );
+      expect(tester.getTopRight(find.byKey(cubeKey)).dx, closeTo(100.0, 0.001));
+
+      var taps = 0;
+      controller.value = 0.2;
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.perspective(
+                  angle: 180.0,
+                  alignment: Alignment.center,
+                  translateFactor: 0.0,
+                  hideBack: true,
+                ).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: GestureDetector(
+                    onTap: () => taps++,
+                    child: const SizedBox(
+                      width: 200,
+                      height: 100,
+                      child: ColoredBox(color: red),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      );
+      await tester.tapAt(const Offset(100, 50));
+      expect(taps, 0);
+
+      controller.value = 0.8;
+      await tester.pump();
+      await tester.tapAt(const Offset(100, 50));
+      expect(taps, 1);
+
+      final tiltKey = GlobalKey();
+      controller.value = 0.5;
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.perspective(
+                  angle: 60.0,
+                  perspective: 0.0,
+                  rotationAxis: .horizontal,
+                  alignment: Alignment.bottomCenter,
+                  translateFactor: 0.0,
+                ).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: tiltKey, width: 200, height: 100),
+                ),
+          ),
+        ),
+      );
+      final m = tester
+          .renderObject<RenderBox>(find.byKey(tiltKey))
+          .getTransformTo(null);
+      expect(m.storage[0], closeTo(1.0, 0.001));
+      expect(m.storage[5], closeTo(math.cos(30.0 * math.pi / 180.0), 0.001));
+    },
+  );
+
+  testWidgets('wipe supports parallaxFactor and resets cleanly at rest', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.5,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) =>
+              const EcTransition.wipe(parallaxFactor: 0.4).build(
+                context: context,
+                animation: controller,
+                direction: .left,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(-40.0, 0.001));
+
+    controller.value = 1.0;
+    await tester.pump();
+    expect(tester.getTopLeft(find.byKey(boxKey)).dx, 0.0);
+  });
+
+  testWidgets(
+    'stretch and blur default translateFactor to 0 without distance and 1 with distance',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.5,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in const <(String, EcTransition)>[
+        ('stretch', EcTransition.stretch(minScale: 0.5)),
+        ('blur', EcTransition.blur(sigma: 8.0, fadeStrength: 0.0)),
+      ]) {
+        final boxKey = GlobalKey();
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('no_dist_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(boxKey)).dx,
+          closeTo(0.0, 0.001),
+          reason: '$name should not translate without distance',
+        );
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('with_dist_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  distance: 120.0,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(boxKey)).dx,
+          closeTo(-60.0, 0.001),
+          reason: '$name should translate by distance by default',
+        );
+      }
+
+      final blurKey = GlobalKey();
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.blur(
+                  sigma: 8.0,
+                  translateFactor: 0.0,
+                  fadeStrength: 0.0,
+                ).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  distance: 120.0,
+                  child: SizedBox(key: blurKey, width: 200, height: 100),
+                ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(blurKey)).dx, closeTo(0.0, 0.001));
+    },
+  );
+
+  testWidgets('arc applies parabolic perpendicular offset peaking at 0.5', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.0,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) =>
+              const EcTransition.arc(
+                arcOffset: 40.0,
+                translateFactor: 0.0,
+              ).build(
+                context: context,
+                animation: controller,
+                direction: .left,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(0.0, 0.001));
+
+    controller.value = 0.5;
+    await tester.pump();
+    expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(-40.0, 0.001));
+
+    controller.value = 1.0;
+    await tester.pump();
+    expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(0.0, 0.001));
+  });
+
+  testWidgets('skew peaks mid-flight and settles to identity at rest', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.5,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) =>
+              const EcTransition.skew(skew: 0.3, translateFactor: 0.0).build(
+                context: context,
+                animation: controller,
+                direction: .right,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+        ),
+      ),
+    );
+    final midTransform = tester
+        .renderObject<RenderBox>(find.byKey(boxKey))
+        .getTransformTo(null);
+    expect(midTransform.storage[4], closeTo(math.tan(0.3), 0.001));
+
+    controller.value = 1.0;
+    await tester.pump();
+    expect(
+      tester.renderObject<RenderBox>(find.byKey(boxKey)).getTransformTo(null),
+      Matrix4.identity(),
+    );
+  });
+
+  testWidgets('stretch scales only primary axis and hides cleanly at 0.0', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.0,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+    var taps = 0;
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => const EcTransition.stretch().build(
+            context: context,
+            animation: controller,
+            direction: .left,
+            child: GestureDetector(
+              onTap: () => taps++,
+              child: SizedBox(
+                key: boxKey,
+                width: 200,
+                height: 100,
+                child: const ColoredBox(color: blue),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tapAt(const Offset(50, 50));
+    expect(taps, 0);
+
+    controller.value = 0.5;
+    await tester.pump();
+    expect(tester.getSize(find.byKey(boxKey)).width, 200.0);
+    final transform = tester
+        .renderObject<RenderBox>(find.byKey(boxKey))
+        .getTransformTo(null);
+    expect(transform.storage[0], closeTo(0.5, 0.001));
+    expect(transform.storage[5], closeTo(1.0, 0.001));
+
+    await tester.tapAt(const Offset(50, 50));
+    expect(taps, 1);
+  });
+
+  testWidgets('wipe, curtain, pillReveal, and circularReveal clip hit-tests', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.5,
+    );
+    addTearDown(controller.dispose);
+
+    final cases = <(String, EcTransition, Offset hit, Offset miss)>[
+      (
+        'wipe',
+        const EcTransition.wipe(),
+        const Offset(50, 50),
+        const Offset(150, 50),
+      ),
+      (
+        'curtain',
+        const EcTransition.curtain(),
+        const Offset(100, 50),
+        const Offset(10, 50),
+      ),
+      (
+        'pillReveal',
+        const EcTransition.pillReveal(startRadius: 20, crossAxisScale: 0.5),
+        const Offset(50, 50),
+        const Offset(180, 50),
+      ),
+      (
+        'circularReveal',
+        const EcTransition.circularReveal(alignment: Alignment.centerLeft),
+        const Offset(50, 50),
+        const Offset(190, 95),
+      ),
+    ];
+
+    for (final (name, transition, hitPoint, missPoint) in cases) {
+      var taps = 0;
+      controller.value = 0.5;
+      await tester.pumpWidget(
+        wrap(
+          KeyedSubtree(
+            key: ValueKey('clip_$name'),
+            child: Builder(
+              builder: (context) => transition.build(
+                context: context,
+                animation: controller,
+                direction: .left,
+                child: GestureDetector(
+                  onTap: () => taps++,
+                  child: const SizedBox(
+                    width: 200,
+                    height: 100,
+                    child: ColoredBox(color: green),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tapAt(missPoint);
+      expect(taps, 0, reason: '$name should block clipped hit-test');
+      await tester.tapAt(hitPoint);
+      expect(taps, 1, reason: '$name should allow visible hit-test');
+
+      controller.value = 1.0;
+      await tester.pump();
+      await tester.tapAt(missPoint);
+      expect(taps, 2, reason: '$name should allow full hit-test at rest');
+    }
+  });
+
+  testWidgets('compose chains transitions and empty compose reports isNone', (
+    tester,
+  ) async {
+    expect(const EcTransition.compose([]).isNone, isTrue);
+    expect(const EcTransition.compose([EcTransition.none()]).isNone, isTrue);
+    expect(const EcTransition.compose([EcTransition.fade()]).isNone, isFalse);
+
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      value: 0.5,
+    );
+    addTearDown(controller.dispose);
+    final boxKey = GlobalKey();
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) =>
+              const EcTransition.compose([
+                EcTransition.slide(translateFactor: 1.0),
+                EcTransition.none(),
+                EcTransition.float(
+                  scale: 0.5,
+                  alignment: Alignment.center,
+                  fadeStrength: 0.0,
+                ),
+              ]).build(
+                context: context,
+                animation: controller,
+                direction: .left,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+        ),
+      ),
+    );
+
+    expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(-75.0, 0.001));
+  });
+
+  // ===========================================================================
+  // Equality & assertions
+  // ===========================================================================
+
+  test('value equality and hashCode hold for all transition variants', () {
+    Widget customBuilder(
+      BuildContext context,
+      Animation<double> animation,
+      AxisDirection direction,
+      double? distance,
+      Widget child,
+    ) => child;
+
+    final pairs = <(EcTransition, EcTransition, EcTransition)>[
+      (
+        const EcTransition.none(),
+        const EcTransition.none(),
+        const EcTransition.fade(),
+      ),
+      (
+        EcTransition.custom(customBuilder),
+        EcTransition.custom(customBuilder),
+        const EcTransition.none(),
+      ),
+      (
+        const EcTransition.compose([EcTransition.fade(), EcTransition.wipe()]),
+        const EcTransition.compose([EcTransition.fade(), EcTransition.wipe()]),
+        const EcTransition.compose([EcTransition.wipe(), EcTransition.fade()]),
+      ),
+      (
+        const EcTransition.slide(translateFactor: 0.5, fadeStrength: 0.2),
+        const EcTransition.slide(translateFactor: 0.5, fadeStrength: 0.2),
+        const EcTransition.slide(translateFactor: 0.8, fadeStrength: 0.2),
+      ),
+      (
+        const EcTransition.float(scale: 0.8, alignment: Alignment.center),
+        const EcTransition.float(scale: 0.8, alignment: Alignment.center),
+        const EcTransition.float(scale: 0.8, alignment: Alignment.topLeft),
+      ),
+      (
+        const EcTransition.fade(minOpacity: 0.1),
+        const EcTransition.fade(minOpacity: 0.1),
+        const EcTransition.fade(minOpacity: 0.3),
+      ),
+      (
+        const EcTransition.stretch(minScale: 0.2, translateFactor: 0.5),
+        const EcTransition.stretch(minScale: 0.2, translateFactor: 0.5),
+        const EcTransition.stretch(minScale: 0.2, translateFactor: 1.0),
+      ),
+      (
+        const EcTransition.perspective(
+          angle: 20,
+          oppositeEdge: true,
+          rotationAxis: .horizontal,
+          hideBack: true,
+        ),
+        const EcTransition.perspective(
+          angle: 20,
+          oppositeEdge: true,
+          rotationAxis: .horizontal,
+          hideBack: true,
+        ),
+        const EcTransition.perspective(
+          angle: 20,
+          oppositeEdge: false,
+          rotationAxis: .horizontal,
+          hideBack: true,
+        ),
+      ),
+      (
+        const EcTransition.rotate(angle: 8),
+        const EcTransition.rotate(angle: 8),
+        const EcTransition.rotate(angle: 12),
+      ),
+      (
+        const EcTransition.wipe(parallaxFactor: 0.3, fadeStrength: 0.4),
+        const EcTransition.wipe(parallaxFactor: 0.3, fadeStrength: 0.4),
+        const EcTransition.wipe(parallaxFactor: 0.6, fadeStrength: 0.4),
+      ),
+      (
+        const EcTransition.circularReveal(minRadius: 10),
+        const EcTransition.circularReveal(minRadius: 10),
+        const EcTransition.circularReveal(minRadius: 20),
+      ),
+      (
+        const EcTransition.pillReveal(startRadius: 32, crossAxisScale: 0.5),
+        const EcTransition.pillReveal(startRadius: 32, crossAxisScale: 0.5),
+        const EcTransition.pillReveal(startRadius: 64, crossAxisScale: 0.5),
+      ),
+      (
+        const EcTransition.curtain(axis: .horizontal),
+        const EcTransition.curtain(axis: .horizontal),
+        const EcTransition.curtain(axis: .vertical),
+      ),
+      (
+        const EcTransition.blur(
+          sigma: 8,
+          translateFactor: 0.5,
+          tileMode: ui.TileMode.clamp,
+        ),
+        const EcTransition.blur(
+          sigma: 8,
+          translateFactor: 0.5,
+          tileMode: ui.TileMode.clamp,
+        ),
+        const EcTransition.blur(
+          sigma: 8,
+          translateFactor: 1.0,
+          tileMode: ui.TileMode.clamp,
+        ),
+      ),
+      (
+        const EcTransition.skew(skew: 0.2),
+        const EcTransition.skew(skew: 0.2),
+        const EcTransition.skew(skew: 0.4),
+      ),
+      (
+        const EcTransition.arc(arcOffset: 24, angle: 6),
+        const EcTransition.arc(arcOffset: 24, angle: 6),
+        const EcTransition.arc(arcOffset: 48, angle: 6),
+      ),
+    ];
+
+    for (final (a, b, c) in pairs) {
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+    }
+  });
+
+  test('constructor assertions reject out-of-range parameters', () {
+    expect(() => EcTransition.slide(fadeStrength: 1.5), throwsAssertionError);
+    expect(() => EcTransition.fade(minOpacity: -0.1), throwsAssertionError);
+    expect(() => EcTransition.blur(sigma: -1.0), throwsAssertionError);
+    expect(
+      () => EcTransition.circularReveal(minRadius: -1.0),
+      throwsAssertionError,
+    );
+    expect(() => EcTransition.stretch(minScale: -0.2), throwsAssertionError);
+    expect(
+      () => EcTransition.pillReveal(crossAxisScale: 1.5),
+      throwsAssertionError,
+    );
+    expect(
+      () => EcTransition.pillReveal(startRadius: -1.0),
+      throwsAssertionError,
+    );
+  });
+
+  // ===========================================================================
+  // Shell widgets & route
+  // ===========================================================================
+
+  group('EcAnimatedTransition', () {
+    testWidgets(
+      'animates visible toggle with zero per-frame child rebuilds and unmounts when maintainState is false',
+      (tester) async {
+        var buildCount = 0;
+        var endCalls = 0;
+        final visible = ValueNotifier<bool>(false);
+        addTearDown(visible.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: visible,
+              builder: (context, isVisible, child) => EcAnimatedTransition(
+                visible: isVisible,
+                transition: const EcTransition.slide(fadeStrength: 0.5),
+                duration: const Duration(milliseconds: 200),
+                onEnd: () => endCalls++,
+                child: child!,
+              ),
+              child: _BuildCounter(
+                onBuild: () => buildCount++,
+                child: const SizedBox(
+                  width: 120,
+                  height: 60,
+                  child: Text('PANEL'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('PANEL'), findsNothing);
+        expect(buildCount, 0);
+
+        visible.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('PANEL'), findsOneWidget);
+        expect(buildCount, 1);
+
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(buildCount, 1);
+
+        await tester.pumpAndSettle();
+        expect(buildCount, 1);
+        expect(endCalls, 1);
+
+        visible.value = false;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(buildCount, 1);
+
+        await tester.pumpAndSettle();
+        expect(find.text('PANEL'), findsNothing);
+        expect(endCalls, 2);
+      },
+    );
+
+    testWidgets(
+      'maintainState preserves child State and blocks taps while hidden',
+      (tester) async {
+        var initCount = 0;
+        var taps = 0;
+        final visible = ValueNotifier<bool>(true);
+        addTearDown(visible.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: Align(
+              alignment: .topLeft,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: visible,
+                builder: (context, isVisible, child) => EcAnimatedTransition(
+                  visible: isVisible,
+                  transition: const EcTransition.fade(),
+                  duration: const Duration(milliseconds: 100),
+                  maintainState: true,
+                  child: child!,
+                ),
+                child: GestureDetector(
+                  onTap: () => taps++,
+                  child: SizedBox(
+                    width: 120,
+                    height: 60,
+                    child: _StatefulProbe(onInitState: () => initCount++),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tapAt(const Offset(40, 30));
+        expect(taps, 1);
+        expect(initCount, 1);
+
+        visible.value = false;
+        await tester.pump();
+        await tester.tapAt(const Offset(40, 30));
+        expect(taps, 1);
+        await tester.pumpAndSettle();
+
+        expect(initCount, 1);
+        final state = tester.state<_StatefulProbeState>(
+          find.byType(_StatefulProbe, skipOffstage: false),
+        );
+        expect(state.count, 42);
+      },
+    );
+
+    testWidgets('animateOnInit animates from 0 to 1 on mount', (tester) async {
+      final boxKey = GlobalKey();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: Align(
+            alignment: .topLeft,
+            child: EcAnimatedTransition(
+              visible: true,
+              animateOnInit: true,
+              curve: Curves.linear,
+              duration: const Duration(milliseconds: 200),
+              transition: const EcTransition.slide(),
+              direction: .left,
+              child: SizedBox(key: boxKey, width: 200, height: 100),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(-200.0, 0.01));
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(-100.0, 0.01));
+
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(0.0, 0.01));
+    });
+  });
+
+  group('EcTransitionCrossFade', () {
+    testWidgets(
+      '3D flip card switches seamlessly with zero per-frame rebuilds and isolates pointer events',
+      (tester) async {
+        var frontBuilds = 0;
+        var backBuilds = 0;
+        var frontInit = 0;
+        var backInit = 0;
+        var frontTaps = 0;
+        var backTaps = 0;
+        var endCalls = 0;
+        final showSecond = ValueNotifier<bool>(false);
+        addTearDown(showSecond.dispose);
+
+        const flip = EcTransition.perspective(
+          angle: 180.0,
+          alignment: Alignment.center,
+          translateFactor: 0.0,
+          hideBack: true,
+        );
+
+        final frontCard = _BuildCounter(
+          onBuild: () => frontBuilds++,
+          child: GestureDetector(
+            onTap: () => frontTaps++,
+            child: ColoredBox(
+              color: blue,
+              child: Center(
+                child: _StatefulProbe(onInitState: () => frontInit++),
+              ),
+            ),
+          ),
+        );
+        final backCard = _BuildCounter(
+          onBuild: () => backBuilds++,
+          child: GestureDetector(
+            onTap: () => backTaps++,
+            child: ColoredBox(
+              color: orange,
+              child: Center(
+                child: _StatefulProbe(onInitState: () => backInit++),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                height: 120,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: showSecond,
+                  builder: (context, second, _) => EcTransitionCrossFade(
+                    showSecond: second,
+                    firstTransition: flip,
+                    direction: .left,
+                    oppositeDirection: true,
+                    duration: const Duration(milliseconds: 200),
+                    onEnd: () => endCalls++,
+                    firstChild: frontCard,
+                    secondChild: backCard,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(frontInit, 1);
+        expect(backInit, 1);
+        expect(frontBuilds, 1);
+        expect(backBuilds, 1);
+
+        await tester.tapAt(
+          tester.getCenter(find.byType(EcTransitionCrossFade)),
+        );
+        expect(frontTaps, 1);
+        expect(backTaps, 0);
+
+        showSecond.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pumpAndSettle();
+
+        expect(frontInit, 1);
+        expect(backInit, 1);
+        expect(frontBuilds, 1);
+        expect(backBuilds, 1);
+        expect(endCalls, 1);
+
+        await tester.tapAt(
+          tester.getCenter(find.byType(EcTransitionCrossFade)),
+        );
+        expect(frontTaps, 1);
+        expect(backTaps, 1);
+      },
+    );
+
+    testWidgets(
+      'supports distinct transitions and unmounts inactive child when maintainState is false',
+      (tester) async {
+        final showSecond = ValueNotifier<bool>(false);
+        addTearDown(showSecond.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: showSecond,
+              builder: (context, second, _) => EcTransitionCrossFade(
+                showSecond: second,
+                firstTransition: const EcTransition.blur(sigma: 8.0),
+                secondTransition: const EcTransition.wipe(),
+                maintainState: false,
+                duration: const Duration(milliseconds: 120),
+                firstChild: const Text('FRONT'),
+                secondChild: const Text('BACK'),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('FRONT'), findsOneWidget);
+        expect(find.text('BACK'), findsNothing);
+
+        showSecond.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('FRONT'), findsOneWidget);
+        expect(find.text('BACK'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.text('FRONT'), findsNothing);
+        expect(find.text('BACK'), findsOneWidget);
+      },
+    );
+  });
+
+  group('EcTransitionPageRoute', () {
+    testWidgets(
+      'pushes and pops with primary and secondary transitions without rebuilding route child',
+      (tester) async {
+        var page1Builds = 0;
+        var page2Builds = 0;
+        final page1Key = GlobalKey();
+        final page2Key = GlobalKey();
+        final navKey = GlobalKey<NavigatorState>();
+
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: white,
+            navigatorKey: navKey,
+            onGenerateRoute: (_) => EcTransitionPageRoute<void>(
+              transition: const EcTransition.slide(),
+              secondaryTransition: const EcTransition.slide(
+                translateFactor: 0.3,
+              ),
+              direction: .right,
+              curve: Curves.linear,
+              transitionDuration: const Duration(milliseconds: 200),
+              builder: (_) => _BuildCounter(
+                onBuild: () => page1Builds++,
+                child: SizedBox.expand(
+                  key: page1Key,
+                  child: const Text('PAGE_1'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(page1Builds, 1);
+        expect(tester.getTopLeft(find.byKey(page1Key)).dx, 0.0);
+
+        navKey.currentState!.push(
+          EcTransitionPageRoute<void>(
+            transition: const EcTransition.slide(),
+            direction: .right,
+            curve: Curves.linear,
+            transitionDuration: const Duration(milliseconds: 200),
+            builder: (_) => _BuildCounter(
+              onBuild: () => page2Builds++,
+              child: SizedBox.expand(
+                key: page2Key,
+                child: const Text('PAGE_2'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          tester.getTopLeft(find.byKey(page1Key)).dx,
+          closeTo(-120.0, 1.0),
+        );
+        expect(tester.getTopLeft(find.byKey(page2Key)).dx, closeTo(400.0, 1.0));
+        expect(page1Builds, 1);
+        expect(page2Builds, 1);
+
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.byKey(page2Key)).dx, closeTo(0.0, 0.1));
+        expect(page1Builds, 1);
+        expect(page2Builds, 1);
+
+        navKey.currentState!.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(page1Builds, 1);
+        expect(page2Builds, 1);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(page2Key), findsNothing);
+        expect(tester.getTopLeft(find.byKey(page1Key)).dx, closeTo(0.0, 0.1));
+      },
+    );
+  });
+}

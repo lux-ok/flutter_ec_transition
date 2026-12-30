@@ -323,7 +323,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   _TransitionPreset _preset = .slide;
   AxisDirection _direction = .left;
   int _curveIndex = 0;
-  double _durationMs = 600;
+  double _durationMs = 1000;
   bool _looping = false;
 
   // Tunable parameters

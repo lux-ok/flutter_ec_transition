@@ -135,11 +135,12 @@ final class _EcSkewTransition extends EcTransition {
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
-        if (fadeStrength <= 0.0) return false;
+        final remaining = 1.0 - value;
         final alpha = ui.Color.getAlphaFromOpacity(
-          _computeFadeOpacity(fadeStrength, 1.0 - value),
+          _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return skew != 0.0 || translateFactor != 0.0 || alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;
@@ -239,11 +240,15 @@ final class _EcArcTransition extends EcTransition {
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
-        if (fadeStrength <= 0.0) return false;
+        final remaining = 1.0 - value;
         final alpha = ui.Color.getAlphaFromOpacity(
-          _computeFadeOpacity(fadeStrength, 1.0 - value),
+          _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return arcOffset != 0.0 ||
+            angle != 0.0 ||
+            translateFactor != 0.0 ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;

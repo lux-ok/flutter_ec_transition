@@ -8,7 +8,8 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
 
 - **No per-frame `setState()` or `AnimatedBuilder`**: Built-in transitions must drive a specialized `_RenderEcTransitionBox` (`RenderProxyBox`) subclass directly via `Animation<double>` listeners.
 - **Paint-only animation ticks**: Animation listener callbacks may call `markNeedsPaint()` and `markNeedsSemanticsUpdate()` (and `markNeedsCompositingBitsUpdate()` only when compositing status flips) — never `markNeedsLayout()` or widget rebuilds.
-- **Isolate layer handles**: Manage every pushed layer (`TransformLayer`, `OpacityLayer`, `ClipRectLayer`, `ClipRRectLayer`, `ClipPathLayer`, `ImageFilterLayer`) via `LayerHandle<T>` and clear unused handles to `null` immediately and in `dispose()`.
+- **Isolate layer handles**: Manage every pushed layer (`OpacityLayer`, `ClipRectLayer`, `ClipRRectLayer`, `ClipPathLayer`, `ImageFilterLayer`) via `LayerHandle<T>` and clear unused handles to `null` immediately and in `dispose()`.
+- **Smooth rasterization during active motion**: Matrix/translation transforms (`slide`, `float`, `perspective`, `rotate`, `stretch`, `skew`, `arc`, parallax `wipe`, and moving/scaling `blur`) rasterize through `ImageFilterLayer` with `ui.ImageFilter.matrix(..., filterQuality: .low)` while `!isAtRest` so Skia/FreeType does not jitter glyphs by re-hinting text every frame on desktop renderers. All filter layers are cleared immediately at rest (`animation.value == 1.0`) for native sharp text and zero GPU overhead.
 
 ## 2. Zero Resting Overhead (Idle Fast Path)
 

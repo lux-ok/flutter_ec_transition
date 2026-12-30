@@ -75,11 +75,16 @@ final class _EcPerspectiveTransition extends EcTransition {
       compositingEvaluator: (value) {
         final remaining = 1.0 - value;
         if (hideBack && (remaining * angle).abs() >= 90.0) return false;
-        if (fadeStrength <= 0.0) return false;
+        final currentScale = 1.0 - (1.0 - scale) * remaining;
+        if (currentScale <= 0.0) return false;
         final alpha = ui.Color.getAlphaFromOpacity(
           _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return remaining * radPerUnit != 0.0 ||
+            currentScale != 1.0 ||
+            translateFactor != 0.0 ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;
@@ -217,12 +222,16 @@ final class _EcRotateTransition extends EcTransition {
       animation: animation,
       compositingEvaluator: (value) {
         final remaining = 1.0 - value;
-        if (remaining * radPerUnit != 0.0) return true;
-        if (fadeStrength <= 0.0) return false;
+        final currentScale = 1.0 - (1.0 - scale) * remaining;
+        if (currentScale <= 0.0) return false;
         final alpha = ui.Color.getAlphaFromOpacity(
           _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return remaining * radPerUnit != 0.0 ||
+            currentScale != 1.0 ||
+            translateFactor != 0.0 ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;

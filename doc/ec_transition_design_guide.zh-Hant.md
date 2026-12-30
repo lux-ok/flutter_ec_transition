@@ -8,7 +8,8 @@
 
 - **禁止每幀 `setState()` 或 `AnimatedBuilder`**：內建轉場須透過繼承 `_RenderEcTransitionBox`（`RenderProxyBox`）的專用 RenderObject，直接監聽 `Animation<double>`。
 - **僅觸發繪製層更新**：動畫監聽回呼僅能呼叫 `markNeedsPaint()`、`markNeedsSemanticsUpdate()`（以及在合成狀態切換時呼叫 `markNeedsCompositingBitsUpdate()`），嚴禁每幀觸發 `markNeedsLayout()` 或重建 Widget。
-- **圖層句柄管理**：所有推入的合成圖層（`TransformLayer`、`OpacityLayer`、`ClipRectLayer`、`ClipRRectLayer`、`ClipPathLayer`、`ImageFilterLayer`）須透過 `LayerHandle<T>` 管理，不使用時及 `dispose()` 時立即設為 `null`。
+- **圖層句柄管理**：所有推入的合成圖層（`OpacityLayer`、`ClipRectLayer`、`ClipRRectLayer`、`ClipPathLayer`、`ImageFilterLayer`）須透過 `LayerHandle<T>` 管理，不使用時及 `dispose()` 時立即設為 `null`。
+- **動畫期間平滑光柵化防文字抖動**：所有位移／變換轉場（`slide`、`float`、`perspective`、`rotate`、`stretch`、`skew`、`arc`、帶視差的 `wipe` 與帶位移／縮放的 `blur`）在 `!isAtRest` 期間統一透過 `ImageFilterLayer` + `ui.ImageFilter.matrix(..., filterQuality: .low)` 整張光柵化變換，避免桌面渲染器（Skia / FreeType）逐幀重新 hinting 文字而產生跳動與錯位；一旦回到靜止期（`animation.value == 1.0`）立即清空所有濾鏡層，恢復原生銳利文字與零開銷。
 
 ## 2. 靜止期零開銷（Idle Fast Path）
 

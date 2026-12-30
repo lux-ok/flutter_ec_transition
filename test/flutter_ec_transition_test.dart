@@ -421,6 +421,65 @@ void main() {
     },
   );
 
+  testWidgets(
+    'active transforms enable compositing for smooth rasterization and disable it at rest',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.5,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in const <(String, EcTransition)>[
+        ('slide', EcTransition.slide()),
+        ('float', EcTransition.float()),
+        ('perspective', EcTransition.perspective()),
+        ('rotate', EcTransition.rotate()),
+        ('skew', EcTransition.skew()),
+        ('arc', EcTransition.arc()),
+        ('stretch', EcTransition.stretch()),
+        ('parallaxWipe', EcTransition.wipe(parallaxFactor: 0.35)),
+      ]) {
+        final boxKey = GlobalKey();
+        controller.value = 0.5;
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('active_comp_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final childBox = tester.renderObject<RenderBox>(find.byKey(boxKey));
+        final renderTransition = childBox.parent! as RenderProxyBox;
+        expect(
+          // ignore: invalid_use_of_protected_member
+          renderTransition.alwaysNeedsCompositing,
+          isTrue,
+          reason: '$name should rasterize via composited layer while active',
+        );
+
+        controller.value = 1.0;
+        await tester.pump();
+        expect(
+          // ignore: invalid_use_of_protected_member
+          renderTransition.alwaysNeedsCompositing,
+          isFalse,
+          reason: '$name should disable compositing at rest',
+        );
+      }
+    },
+  );
+
   // ===========================================================================
   // Overshoot & multi-direction smoke tests
   // ===========================================================================

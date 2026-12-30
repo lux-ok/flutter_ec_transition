@@ -1058,6 +1058,17 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
 // Tab 3: EcAnimatedTransition & EcTransitionPageRoute
 // =============================================================================
 
+enum _RouteSecondaryMode {
+  auto('Auto'),
+  none('None'),
+  slideParallax('Slide 0.3'),
+  blur('Blur'),
+  float('Float');
+
+  const _RouteSecondaryMode(this.label);
+  final String label;
+}
+
 class _WidgetsAndRouteTab extends StatefulWidget {
   const _WidgetsAndRouteTab();
 
@@ -1070,6 +1081,8 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
   bool _maintainState = true;
   AxisDirection _direction = .left;
   _TransitionPreset _preset = .wipe;
+  AxisDirection _routeDirection = .right;
+  _RouteSecondaryMode _secondaryMode = .auto;
 
   EcTransition _selectedTransition() => switch (_preset) {
     .wipe => const EcTransition.wipe(parallaxFactor: 0.35),
@@ -1082,36 +1095,119 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
     _ => const EcTransition.float(alignment: Alignment.center),
   };
 
-  void _pushRoute(
-    BuildContext context, {
-    required String title,
-    required EcTransition transition,
-    EcTransition secondary = const EcTransition.none(),
-    AxisDirection direction = .right,
-  }) {
+  EcTransition _transitionForPreset(_TransitionPreset preset) =>
+      switch (preset) {
+        .slide => const EcTransition.slide(),
+        .float => const EcTransition.float(scale: 0.9),
+        .zoom => const EcTransition.float(
+          scale: 0.85,
+          alignment: Alignment.center,
+          fadeStrength: 1.0,
+        ),
+        .fade => const EcTransition.fade(),
+        .stretch => const EcTransition.stretch(),
+        .perspective => const EcTransition.perspective(angle: 20.0),
+        .cube => const EcTransition.perspective(
+          angle: -90.0,
+          perspective: 0.0012,
+          oppositeEdge: true,
+        ),
+        .flip => const EcTransition.perspective(
+          angle: 180.0,
+          alignment: Alignment.center,
+          translateFactor: 0.0,
+          hideBack: true,
+        ),
+        .tilt => const EcTransition.perspective(
+          angle: 24.0,
+          scale: 0.94,
+          rotationAxis: .horizontal,
+          alignment: Alignment.bottomCenter,
+          translateFactor: 0.25,
+          fadeStrength: 1.0,
+        ),
+        .rotate => const EcTransition.rotate(angle: 8.0),
+        .wipe => const EcTransition.wipe(),
+        .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
+        .circularReveal => const EcTransition.circularReveal(
+          alignment: Alignment.center,
+        ),
+        .pillReveal => const EcTransition.pillReveal(),
+        .curtain => const EcTransition.curtain(),
+        .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
+        .skew => const EcTransition.skew(),
+        .arc => const EcTransition.arc(angle: 6.0),
+        .composeBlurZoom => const EcTransition.compose([
+          EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
+          EcTransition.float(
+            scale: 0.9,
+            alignment: Alignment.center,
+            fadeStrength: 1.0,
+          ),
+        ]),
+      };
+
+  EcTransition _secondaryForPreset(_TransitionPreset preset) =>
+      switch (_secondaryMode) {
+        .auto => switch (preset) {
+          .slide => const EcTransition.slide(translateFactor: 0.3),
+          .cube => const EcTransition.perspective(
+            angle: -90.0,
+            perspective: 0.0012,
+            oppositeEdge: true,
+          ),
+          .flip => const EcTransition.perspective(
+            angle: 180.0,
+            alignment: Alignment.center,
+            translateFactor: 0.0,
+            hideBack: true,
+          ),
+          _ => const EcTransition.none(),
+        },
+        .none => const EcTransition.none(),
+        .slideParallax => const EcTransition.slide(translateFactor: 0.3),
+        .blur => const EcTransition.blur(sigma: 8.0, fadeStrength: 0.4),
+        .float => const EcTransition.float(
+          scale: 0.94,
+          alignment: Alignment.center,
+          fadeStrength: 0.3,
+        ),
+      };
+
+  void _pushRoute(BuildContext context, _TransitionPreset preset) {
+    final primary = _transitionForPreset(preset);
+    final secondary = _secondaryForPreset(preset);
     Navigator.of(context).push(
       EcTransitionPageRoute<void>(
-        transition: transition,
+        transition: primary,
         secondaryTransition: secondary,
-        direction: direction,
-        transitionDuration: const Duration(milliseconds: 420),
+        direction: _routeDirection,
+        transitionDuration: const Duration(milliseconds: 600),
         builder: (routeContext) => Scaffold(
-          appBar: AppBar(title: Text(title)),
+          appBar: AppBar(title: Text(preset.label)),
           body: Center(
-            child: Column(
-              mainAxisSize: .min,
-              spacing: 16,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(routeContext).textTheme.headlineSmall,
-                ),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(routeContext).pop(),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('Pop Route'),
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: .min,
+                spacing: 20,
+                children: [
+                  _PreviewCard(
+                    width: 340,
+                    height: 210,
+                    title: preset.label,
+                    subtitle:
+                        'direction: ${_directionLabel(_routeDirection)} · secondary: ${_secondaryMode.label}',
+                    colors: const [Color(0xFF4F46E5), Color(0xFF06B6D4)],
+                    icon: Icons.layers_rounded,
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(routeContext).pop(),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('Pop Route'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1198,68 +1294,47 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
               ),
               const Divider(),
               Text(
-                'EcTransitionPageRoute',
+                'EcTransitionPageRoute / EcTransitionPage (All Effects)',
                 style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text('Direction', style: Theme.of(context).textTheme.titleSmall),
+              SegmentedButton<AxisDirection>(
+                segments: [
+                  for (final dir in AxisDirection.values)
+                    ButtonSegment(
+                      value: dir,
+                      label: Text(_directionLabel(dir)),
+                    ),
+                ],
+                selected: {_routeDirection},
+                onSelectionChanged: (s) =>
+                    setState(() => _routeDirection = s.first),
+              ),
+              Text(
+                'Secondary transition',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final mode in _RouteSecondaryMode.values)
+                    ChoiceChip(
+                      label: Text(mode.label),
+                      selected: _secondaryMode == mode,
+                      onSelected: (_) => setState(() => _secondaryMode = mode),
+                    ),
+                ],
               ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton.tonal(
-                    onPressed: () => _pushRoute(
-                      context,
-                      title: 'Slide Parallax',
-                      transition: const EcTransition.slide(),
-                      secondary: const EcTransition.slide(translateFactor: 0.3),
+                  for (final preset in _TransitionPreset.values)
+                    FilledButton.tonal(
+                      onPressed: () => _pushRoute(context, preset),
+                      child: Text(preset.label),
                     ),
-                    child: const Text('Slide Parallax'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () => _pushRoute(
-                      context,
-                      title: '3D Cube Push',
-                      transition: const EcTransition.perspective(
-                        angle: -90.0,
-                        perspective: 0.0012,
-                        oppositeEdge: true,
-                      ),
-                      secondary: const EcTransition.perspective(
-                        angle: -90.0,
-                        perspective: 0.0012,
-                        oppositeEdge: true,
-                      ),
-                    ),
-                    child: const Text('3D Cube Push'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () => _pushRoute(
-                      context,
-                      title: 'Blur Focus',
-                      transition: const EcTransition.blur(
-                        sigma: 14.0,
-                        scale: 1.05,
-                      ),
-                    ),
-                    child: const Text('Blur Focus'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () => _pushRoute(
-                      context,
-                      title: 'Circular Reveal',
-                      transition: const EcTransition.circularReveal(
-                        alignment: Alignment.center,
-                      ),
-                    ),
-                    child: const Text('Circular Reveal'),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: () => _pushRoute(
-                      context,
-                      title: 'Parallax Wipe',
-                      transition: const EcTransition.wipe(parallaxFactor: 0.35),
-                    ),
-                    child: const Text('Parallax Wipe'),
-                  ),
                 ],
               ),
             ],

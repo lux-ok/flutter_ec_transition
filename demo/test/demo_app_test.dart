@@ -1,5 +1,6 @@
 import 'package:flutter_ec_transition_demo/main.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
@@ -44,7 +45,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Counter: 1'), findsOneWidget);
 
-      final routeBtn = find.text('Slide Parallax');
+      final routeBtn = find.widgetWithText(FilledButton, '3D Cube (recipe)');
       await tester.ensureVisible(routeBtn);
       await tester.tap(routeBtn);
       await tester.pumpAndSettle();

@@ -65,13 +65,14 @@ High-performance, zero-rebuild declarative widget transitions, dual-side cross-f
 | `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | Velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
 | `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
 
-### Pure-`widgets` Shell Components & Route (3)
+### Pure-`widgets` Shell Components & Routing (4)
 
 | Component | Role |
 | --- | --- |
 | `EcAnimatedTransition` | Implicit `visible: bool` show/hide wrapper for any `EcTransition` (supports `animateOnInit`, `maintainState`, `reverseDuration`, `reverseCurve`, `onEnd`) |
 | `EcTransitionCrossFade` | Single-controller dual-side switcher (`a + b == 1.0`) for 3D flip cards, cube cards, and distinct enter/exit transitions |
 | `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition` |
+| `EcTransitionPage<T>` | Pure-`widgets` `Page<T>` for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder` |
 
 Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`).
 
@@ -150,9 +151,10 @@ EcTransitionCrossFade(
 )
 ```
 
-### 3. Page route with parallax retreat (`EcTransitionPageRoute`)
+### 3. Page route & `go_router` (`EcTransitionPageRoute` / `EcTransitionPage`)
 
 ```dart
+// Navigator 1.0
 Navigator.of(context).push(
   EcTransitionPageRoute<void>(
     transition: const EcTransition.slide(),
@@ -160,6 +162,17 @@ Navigator.of(context).push(
     builder: (_) => const DetailPage(),
   ),
 );
+
+// Navigator 2.0 / go_router
+GoRoute(
+  path: '/detail',
+  pageBuilder: (context, state) => EcTransitionPage<void>(
+    key: state.pageKey,
+    transition: const EcTransition.slide(),
+    secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+    child: const DetailPage(),
+  ),
+)
 ```
 
 ### 4. Signature recipes & `distance` semantics

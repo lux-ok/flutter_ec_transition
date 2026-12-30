@@ -24,6 +24,10 @@
 - [x] **2. Dual-Side Card 互動提示**：卡片右上角加上 `Hover me` 徽章，並將滑鼠游標設為 `SystemMouseCursors.click`。
 - [x] **3. Dual-Side Card 自由組合說明與選擇器**：在預設選項下方清楚標示可自由組合任意 `EcTransition`，並新增 `Custom (Mix & Match)` 模式可即時任選 `firstTransition` 與 `secondTransition`。
 
+## 文件與素材
+
+- [ ] **在 `README.md` 加入少量輕量動圖（GIF / 動態 WebP）**：挑選最具代表性的幾個轉場效果（其中必須包含 `EcTransition.shatter` 碎片飛散效果），透過 GitHub raw URL 嵌入 `README.md`（並留意檔案體積與 `.pubignore` / pub.dev 套件大小）。
+
 ## 長期優化（待多版本實戰評估）
 
 - [ ] **依平台條件啟用動畫光柵化（Skia 桌面 vs Web / Impeller）**

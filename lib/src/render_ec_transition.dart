@@ -599,18 +599,22 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
     required this.animation,
     required this.direction,
     required this.startRadius,
+    required this.endRadius,
     required this.crossAxisScale,
     required this.alignment,
     required this.fadeStrength,
+    required this.clipOverflow,
     super.child,
   });
 
   final Animation<double> animation;
   final AxisDirection direction;
   final double startRadius;
+  final double endRadius;
   final double crossAxisScale;
   final Alignment alignment;
   final double fadeStrength;
+  final double clipOverflow;
 
   @override
   _RenderEcClipRRectTransition createRenderObject(BuildContext context) =>
@@ -618,9 +622,11 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
         animation: animation,
         direction: direction,
         startRadius: startRadius,
+        endRadius: endRadius,
         crossAxisScale: crossAxisScale,
         alignment: alignment,
         fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
       );
 
   @override
@@ -633,9 +639,11 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
       ..updateConfig(
         direction: direction,
         startRadius: startRadius,
+        endRadius: endRadius,
         crossAxisScale: crossAxisScale,
         alignment: alignment,
         fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
       );
   }
 }
@@ -645,16 +653,20 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
     required super.animation,
     required this._direction,
     required this._startRadius,
+    required this._endRadius,
     required this._crossAxisScale,
     required this._alignment,
     required this._fadeStrength,
+    required this._clipOverflow,
   });
 
   AxisDirection _direction;
   double _startRadius;
+  double _endRadius;
   double _crossAxisScale;
   Alignment _alignment;
   double _fadeStrength;
+  double _clipOverflow;
 
   final LayerHandle<ClipRRectLayer> _clipLayer = LayerHandle<ClipRRectLayer>();
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
@@ -662,15 +674,19 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
   void updateConfig({
     required AxisDirection direction,
     required double startRadius,
+    required double endRadius,
     required double crossAxisScale,
     required Alignment alignment,
     required double fadeStrength,
+    required double clipOverflow,
   }) {
     _direction = direction;
     _startRadius = startRadius;
+    _endRadius = endRadius;
     _crossAxisScale = crossAxisScale;
     _alignment = alignment;
     _fadeStrength = fadeStrength;
+    _clipOverflow = clipOverflow;
     markConfigChanged();
   }
 
@@ -695,22 +711,32 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
 
   RRect _computeRRect(Size s, double t) {
     if (t <= 0.0 || s.isEmpty) return RRect.zero;
+    final bounds = Rect.fromLTRB(
+      -_clipOverflow,
+      -_clipOverflow,
+      s.width + _clipOverflow,
+      s.height + _clipOverflow,
+    );
     final crossFactor = _crossAxisScale + (1.0 - _crossAxisScale) * t;
     final double w;
     final double h;
     if (_direction == .left || _direction == .right) {
-      w = s.width * t;
-      h = s.height * crossFactor;
+      w = bounds.width * t;
+      h = bounds.height * crossFactor;
     } else {
-      w = s.width * crossFactor;
-      h = s.height * t;
+      w = bounds.width * crossFactor;
+      h = bounds.height * t;
     }
-    final origin = _alignment.alongSize(s);
     final ax = (_alignment.x + 1.0) * 0.5;
     final ay = (_alignment.y + 1.0) * 0.5;
-    final rect = Rect.fromLTWH(origin.dx - ax * w, origin.dy - ay * h, w, h);
-    final radius = _startRadius * (1.0 - t);
-    return RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final originX = bounds.left + ax * bounds.width;
+    final originY = bounds.top + ay * bounds.height;
+    final rect = Rect.fromLTWH(originX - ax * w, originY - ay * h, w, h);
+    final radius = _startRadius + (_endRadius - _startRadius) * t;
+    return RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(math.max(0.0, radius)),
+    );
   }
 
   @override
@@ -785,6 +811,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
     required this.alignment,
     required this.minRadius,
     required this.fadeStrength,
+    required this.clipOverflow,
     super.child,
   });
 
@@ -792,6 +819,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
   final Alignment alignment;
   final double minRadius;
   final double fadeStrength;
+  final double clipOverflow;
 
   @override
   _RenderEcClipPathTransition createRenderObject(BuildContext context) =>
@@ -800,6 +828,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
         alignment: alignment,
         minRadius: minRadius,
         fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
       );
 
   @override
@@ -813,6 +842,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
         alignment: alignment,
         minRadius: minRadius,
         fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
       );
   }
 }
@@ -823,11 +853,13 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     required this._alignment,
     required this._minRadius,
     required this._fadeStrength,
+    required this._clipOverflow,
   });
 
   Alignment _alignment;
   double _minRadius;
   double _fadeStrength;
+  double _clipOverflow;
 
   final LayerHandle<ClipPathLayer> _clipLayer = LayerHandle<ClipPathLayer>();
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
@@ -837,15 +869,18 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
   double? _pathT;
   Alignment? _pathAlignment;
   double? _pathMinRadius;
+  double? _pathClipOverflow;
 
   void updateConfig({
     required Alignment alignment,
     required double minRadius,
     required double fadeStrength,
+    required double clipOverflow,
   }) {
     _alignment = alignment;
     _minRadius = minRadius;
     _fadeStrength = fadeStrength;
+    _clipOverflow = clipOverflow;
     _invalidatePath();
     markConfigChanged();
   }
@@ -856,6 +891,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     _pathT = null;
     _pathAlignment = null;
     _pathMinRadius = null;
+    _pathClipOverflow = null;
   }
 
   @override
@@ -880,8 +916,14 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
 
   (Offset center, double radius) _computeCircle(Size s, double t) {
     final center = _alignment.alongSize(s);
-    final dx = math.max(center.dx, s.width - center.dx);
-    final dy = math.max(center.dy, s.height - center.dy);
+    final dx = math.max(
+      center.dx + _clipOverflow,
+      s.width + _clipOverflow - center.dx,
+    );
+    final dy = math.max(
+      center.dy + _clipOverflow,
+      s.height + _clipOverflow - center.dy,
+    );
     final maxRadius = math.sqrt(dx * dx + dy * dy);
     final radius = _minRadius + (maxRadius - _minRadius) * t;
     return (center, radius);
@@ -892,7 +934,8 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
         _pathSize == s &&
         _pathT == t &&
         _pathAlignment == _alignment &&
-        _pathMinRadius == _minRadius) {
+        _pathMinRadius == _minRadius &&
+        _pathClipOverflow == _clipOverflow) {
       return _cachedPath!;
     }
     final path = Path()
@@ -902,6 +945,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     _pathT = t;
     _pathAlignment = _alignment;
     _pathMinRadius = _minRadius;
+    _pathClipOverflow = _clipOverflow;
     return path;
   }
 
@@ -947,10 +991,19 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
       }
     }
 
+    final clipBounds = _clipOverflow > 0.0
+        ? Rect.fromLTRB(
+            -_clipOverflow,
+            -_clipOverflow,
+            size.width + _clipOverflow,
+            size.height + _clipOverflow,
+          )
+        : Offset.zero & size;
+
     _clipLayer.layer = context.pushClipPath(
       needsCompositing,
       offset,
-      Offset.zero & size,
+      clipBounds,
       path,
       paintClipped,
       oldLayer: _clipLayer.layer,
@@ -1253,5 +1306,767 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
       return;
     }
     transform.multiply(transformMatrix);
+  }
+}
+
+// =============================================================================
+// 7. Snapshot fragment shatter engine (EcTransition.shatter)
+// =============================================================================
+
+final class _EcSnapshotPaintingContext extends PaintingContext {
+  _EcSnapshotPaintingContext(super.containerLayer, super.estimatedBounds);
+
+  void finishRecording() => stopRecordingIfNeeded();
+}
+
+/// Deterministic cross-platform hash returning a value in `[0.0, 1.0)`.
+///
+/// Uses 31-bit integer masking so results are identical on Dart VM and JS/Web.
+double _shatterHash(int a, int b, int c, int seed) {
+  var h =
+      (a * 73856093 ^ b * 19349663 ^ c * 83492791 ^ seed * 26544357) &
+      0x7FFFFFFF;
+  h = ((h ^ (h >> 13)) * 12741261) & 0x7FFFFFFF;
+  h = (h ^ (h >> 16)) & 0x7FFFFFFF;
+  return h / 0x80000000;
+}
+
+final class _ShatterPiece {
+  const _ShatterPiece({
+    required this.vertexStart,
+    required this.vertexCount,
+    required this.cx,
+    required this.cy,
+    required this.delayFactor,
+    required this.targetScale,
+    required this.speed,
+    required this.scatterX,
+    required this.scatterY,
+    required this.rotRad,
+    required this.fadeEnd,
+  });
+
+  final int vertexStart;
+  final int vertexCount;
+  final double cx;
+  final double cy;
+  final double delayFactor;
+  final double targetScale;
+  final double speed;
+  final double scatterX;
+  final double scatterY;
+  final double rotRad;
+  final double fadeEnd;
+}
+
+final class _ShatterMesh {
+  _ShatterMesh({
+    required this.size,
+    required this.clipOverflow,
+    required this.tileSize,
+    required this.shape,
+    required this.direction,
+    required this.seed,
+    required this.minScale,
+    required this.maxScale,
+    required this.rotation,
+    required this.imageWidth,
+    required this.imageHeight,
+    required this.pieces,
+    required this.relPositions,
+    required this.uvs,
+    required this.positions,
+    required this.colors,
+  });
+
+  final Size size;
+  final double clipOverflow;
+  final double tileSize;
+  final EcShatterShape shape;
+  final AxisDirection direction;
+  final int seed;
+  final double minScale;
+  final double maxScale;
+  final double rotation;
+  final int imageWidth;
+  final int imageHeight;
+
+  final List<_ShatterPiece> pieces;
+  final Float32List relPositions;
+  final Float32List uvs;
+  final Float32List positions;
+  final Int32List colors;
+
+  bool matches({
+    required Size size,
+    required double clipOverflow,
+    required double tileSize,
+    required EcShatterShape shape,
+    required AxisDirection direction,
+    required int seed,
+    required double minScale,
+    required double maxScale,
+    required double rotation,
+    required int imageWidth,
+    required int imageHeight,
+  }) =>
+      this.size == size &&
+      this.clipOverflow == clipOverflow &&
+      this.tileSize == tileSize &&
+      this.shape == shape &&
+      this.direction == direction &&
+      this.seed == seed &&
+      this.minScale == minScale &&
+      this.maxScale == maxScale &&
+      this.rotation == rotation &&
+      this.imageWidth == imageWidth &&
+      this.imageHeight == imageHeight;
+
+  static _ShatterMesh build({
+    required Size size,
+    required double clipOverflow,
+    required double tileSize,
+    required EcShatterShape shape,
+    required AxisDirection direction,
+    required int seed,
+    required double minScale,
+    required double maxScale,
+    required double rotation,
+    required int imageWidth,
+    required int imageHeight,
+  }) {
+    final bounds = Rect.fromLTRB(
+      -clipOverflow,
+      -clipOverflow,
+      size.width + clipOverflow,
+      size.height + clipOverflow,
+    );
+    final cols = (bounds.width / tileSize).round().clamp(2, 18);
+    final rows = (bounds.height / tileSize).round().clamp(2, 18);
+    final cellW = bounds.width / cols;
+    final cellH = bounds.height / rows;
+
+    final gridCols = cols + 1;
+    final gridX = Float32List((rows + 1) * gridCols);
+    final gridY = Float32List((rows + 1) * gridCols);
+
+    for (var r = 0; r <= rows; r++) {
+      for (var c = 0; c <= cols; c++) {
+        final idx = r * gridCols + c;
+        var x = bounds.left + c * cellW;
+        var y = bounds.top + r * cellH;
+        if (shape == .shard && r > 0 && r < rows && c > 0 && c < cols) {
+          x += (_shatterHash(r, c, 1, seed) * 2.0 - 1.0) * 0.32 * cellW;
+          y += (_shatterHash(r, c, 2, seed) * 2.0 - 1.0) * 0.32 * cellH;
+        }
+        gridX[idx] = x;
+        gridY[idx] = y;
+      }
+    }
+
+    final pieceCount = shape == .square ? rows * cols : rows * cols * 2;
+    final totalVertices = pieceCount * (shape == .square ? 6 : 3);
+    final relPositions = Float32List(totalVertices * 2);
+    final uvs = Float32List(totalVertices * 2);
+    final positions = Float32List(totalVertices * 2);
+    final colors = Int32List(totalVertices);
+    final pieces = <_ShatterPiece>[];
+
+    final boundsCx = bounds.center.dx;
+    final boundsCy = bounds.center.dy;
+    final maxRadial = math.max(
+      1.0,
+      math.sqrt(
+        bounds.width * bounds.width * 0.25 +
+            bounds.height * bounds.height * 0.25,
+      ),
+    );
+    final invW = bounds.width > 0.0 ? imageWidth / bounds.width : 0.0;
+    final invH = bounds.height > 0.0 ? imageHeight / bounds.height : 0.0;
+    final maxRotRad = rotation * math.pi / 180.0;
+    final scaleRange = math.max(0.001, maxScale - minScale);
+
+    _ShatterPiece makePiece({
+      required int vertexStart,
+      required List<int> gridIndices,
+      required int row,
+      required int col,
+      required int sub,
+    }) {
+      var cx = 0.0;
+      var cy = 0.0;
+      for (final gi in gridIndices) {
+        cx += gridX[gi];
+        cy += gridY[gi];
+      }
+      cx /= gridIndices.length;
+      cy /= gridIndices.length;
+
+      for (var i = 0; i < gridIndices.length; i++) {
+        final gi = gridIndices[i];
+        final vx = gridX[gi];
+        final vy = gridY[gi];
+        final o = (vertexStart + i) * 2;
+        relPositions[o] = vx - cx;
+        relPositions[o + 1] = vy - cy;
+        uvs[o] = (vx - bounds.left) * invW;
+        uvs[o + 1] = (vy - bounds.top) * invH;
+      }
+
+      final nx = ((cx - bounds.left) / math.max(1.0, bounds.width)).clamp(
+        0.0,
+        1.0,
+      );
+      final ny = ((cy - bounds.top) / math.max(1.0, bounds.height)).clamp(
+        0.0,
+        1.0,
+      );
+      final directionalFactor = switch (direction) {
+        .left => nx,
+        .right => 1.0 - nx,
+        .up => ny,
+        .down => 1.0 - ny,
+      };
+
+      final hBase = sub * 11;
+      final randDelay = _shatterHash(row, col, hBase + 3, seed);
+      final randScale = _shatterHash(row, col, hBase + 4, seed);
+      final randSpeed = _shatterHash(row, col, hBase + 5, seed);
+      final randAngle = _shatterHash(row, col, hBase + 6, seed);
+      final randRot = _shatterHash(row, col, hBase + 7, seed);
+      final randFade = _shatterHash(row, col, hBase + 8, seed);
+
+      final delayFactor = (0.65 * directionalFactor + 0.35 * randDelay).clamp(
+        0.0,
+        1.0,
+      );
+      final targetScale = minScale + (maxScale - minScale) * randScale;
+      final speed =
+          0.65 +
+          0.70 * randSpeed +
+          0.20 * ((targetScale - minScale) / scaleRange);
+
+      var rx = cx - boundsCx;
+      var ry = cy - boundsCy;
+      final dist = math.sqrt(rx * rx + ry * ry);
+      if (dist > 0.001) {
+        rx /= dist;
+        ry /= dist;
+      } else {
+        final fallbackAngle = randAngle * math.pi * 2.0;
+        rx = math.cos(fallbackAngle);
+        ry = math.sin(fallbackAngle);
+      }
+      final jitter = (randAngle * 2.0 - 1.0) * 0.6;
+      final cosJ = math.cos(jitter);
+      final sinJ = math.sin(jitter);
+      final radialWeight = 0.5 + 0.5 * (dist / maxRadial);
+      final scatterX = (rx * cosJ - ry * sinJ) * radialWeight;
+      final scatterY = (rx * sinJ + ry * cosJ) * radialWeight;
+
+      return _ShatterPiece(
+        vertexStart: vertexStart,
+        vertexCount: gridIndices.length,
+        cx: cx,
+        cy: cy,
+        delayFactor: delayFactor,
+        targetScale: targetScale,
+        speed: speed,
+        scatterX: scatterX,
+        scatterY: scatterY,
+        rotRad: (randRot * 2.0 - 1.0) * maxRotRad,
+        fadeEnd: 0.72 + 0.28 * randFade,
+      );
+    }
+
+    var cursor = 0;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final tl = r * gridCols + c;
+        final tr = tl + 1;
+        final bl = (r + 1) * gridCols + c;
+        final br = bl + 1;
+        if (shape == .square) {
+          pieces.add(
+            makePiece(
+              vertexStart: cursor,
+              gridIndices: [tl, tr, br, tl, br, bl],
+              row: r,
+              col: c,
+              sub: 0,
+            ),
+          );
+          cursor += 6;
+        } else if ((r + c).isEven) {
+          pieces.add(
+            makePiece(
+              vertexStart: cursor,
+              gridIndices: [tl, tr, br],
+              row: r,
+              col: c,
+              sub: 0,
+            ),
+          );
+          cursor += 3;
+          pieces.add(
+            makePiece(
+              vertexStart: cursor,
+              gridIndices: [tl, br, bl],
+              row: r,
+              col: c,
+              sub: 1,
+            ),
+          );
+          cursor += 3;
+        } else {
+          pieces.add(
+            makePiece(
+              vertexStart: cursor,
+              gridIndices: [tl, tr, bl],
+              row: r,
+              col: c,
+              sub: 0,
+            ),
+          );
+          cursor += 3;
+          pieces.add(
+            makePiece(
+              vertexStart: cursor,
+              gridIndices: [tr, br, bl],
+              row: r,
+              col: c,
+              sub: 1,
+            ),
+          );
+          cursor += 3;
+        }
+      }
+    }
+
+    return _ShatterMesh(
+      size: size,
+      clipOverflow: clipOverflow,
+      tileSize: tileSize,
+      shape: shape,
+      direction: direction,
+      seed: seed,
+      minScale: minScale,
+      maxScale: maxScale,
+      rotation: rotation,
+      imageWidth: imageWidth,
+      imageHeight: imageHeight,
+      pieces: pieces,
+      relPositions: relPositions,
+      uvs: uvs,
+      positions: positions,
+      colors: colors,
+    );
+  }
+}
+
+final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
+  const _EcShatterTransitionWidget({
+    required this.animation,
+    required this.direction,
+    required this.shape,
+    required this.tileSize,
+    required this.scatter,
+    required this.minScale,
+    required this.maxScale,
+    required this.rotation,
+    required this.stagger,
+    required this.translateFactor,
+    required this.fadeStrength,
+    required this.clipOverflow,
+    required this.seed,
+    required this.distance,
+    required this.devicePixelRatio,
+    super.child,
+  });
+
+  final Animation<double> animation;
+  final AxisDirection direction;
+  final EcShatterShape shape;
+  final double tileSize;
+  final double scatter;
+  final double minScale;
+  final double maxScale;
+  final double rotation;
+  final double stagger;
+  final double translateFactor;
+  final double fadeStrength;
+  final double clipOverflow;
+  final int seed;
+  final double? distance;
+  final double devicePixelRatio;
+
+  @override
+  _RenderEcShatterTransition createRenderObject(BuildContext context) =>
+      _RenderEcShatterTransition(
+        animation: animation,
+        direction: direction,
+        shape: shape,
+        tileSize: tileSize,
+        scatter: scatter,
+        minScale: minScale,
+        maxScale: maxScale,
+        rotation: rotation,
+        stagger: stagger,
+        translateFactor: translateFactor,
+        fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
+        seed: seed,
+        distance: distance,
+        devicePixelRatio: devicePixelRatio,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderEcShatterTransition renderObject,
+  ) {
+    renderObject
+      ..animation = animation
+      ..updateConfig(
+        direction: direction,
+        shape: shape,
+        tileSize: tileSize,
+        scatter: scatter,
+        minScale: minScale,
+        maxScale: maxScale,
+        rotation: rotation,
+        stagger: stagger,
+        translateFactor: translateFactor,
+        fadeStrength: fadeStrength,
+        clipOverflow: clipOverflow,
+        seed: seed,
+        distance: distance,
+        devicePixelRatio: devicePixelRatio,
+      );
+  }
+}
+
+final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
+  _RenderEcShatterTransition({
+    required super.animation,
+    required this._direction,
+    required this._shape,
+    required this._tileSize,
+    required this._scatter,
+    required this._minScale,
+    required this._maxScale,
+    required this._rotation,
+    required this._stagger,
+    required this._translateFactor,
+    required this._fadeStrength,
+    required this._clipOverflow,
+    required this._seed,
+    required this._distance,
+    required this._devicePixelRatio,
+  });
+
+  AxisDirection _direction;
+  EcShatterShape _shape;
+  double _tileSize;
+  double _scatter;
+  double _minScale;
+  double _maxScale;
+  double _rotation;
+  double _stagger;
+  double _translateFactor;
+  double _fadeStrength;
+  double _clipOverflow;
+  int _seed;
+  double? _distance;
+  double _devicePixelRatio;
+
+  final LayerHandle<OpacityLayer> _fallbackOpacityLayer =
+      LayerHandle<OpacityLayer>();
+  final Paint _verticesPaint = Paint();
+
+  ui.Image? _snapshot;
+  ui.ImageShader? _snapshotShader;
+  Size? _snapshotSize;
+  double? _snapshotDpr;
+  double? _snapshotOverflow;
+  bool _snapshotUnsupported = false;
+  _ShatterMesh? _mesh;
+
+  void updateConfig({
+    required AxisDirection direction,
+    required EcShatterShape shape,
+    required double tileSize,
+    required double scatter,
+    required double minScale,
+    required double maxScale,
+    required double rotation,
+    required double stagger,
+    required double translateFactor,
+    required double fadeStrength,
+    required double clipOverflow,
+    required int seed,
+    required double? distance,
+    required double devicePixelRatio,
+  }) {
+    final snapshotInvalid =
+        _clipOverflow != clipOverflow || _devicePixelRatio != devicePixelRatio;
+    _direction = direction;
+    _shape = shape;
+    _tileSize = tileSize;
+    _scatter = scatter;
+    _minScale = minScale;
+    _maxScale = maxScale;
+    _rotation = rotation;
+    _stagger = stagger;
+    _translateFactor = translateFactor;
+    _fadeStrength = fadeStrength;
+    _clipOverflow = clipOverflow;
+    _seed = seed;
+    _distance = distance;
+    _devicePixelRatio = devicePixelRatio;
+    if (snapshotInvalid) {
+      _disposeSnapshot();
+    }
+    markConfigChanged();
+  }
+
+  @override
+  bool get isAtRest => _animation.value >= 1.0;
+
+  @override
+  bool computeNeedsCompositing() {
+    if (isAtRest) return false;
+    if (_snapshotUnsupported && _fadeStrength > 0.0) {
+      final alpha = ui.Color.getAlphaFromOpacity(
+        _computeFadeOpacity(_fadeStrength, remaining),
+      );
+      return alpha > 0 && alpha < 255;
+    }
+    return false;
+  }
+
+  void _disposeSnapshot() {
+    _snapshot?.dispose();
+    _snapshot = null;
+    _snapshotShader = null;
+    _snapshotSize = null;
+    _snapshotDpr = null;
+    _snapshotOverflow = null;
+    _snapshotUnsupported = false;
+    _mesh = null;
+  }
+
+  @override
+  void clearLayers() {
+    _fallbackOpacityLayer.layer = null;
+    _disposeSnapshot();
+  }
+
+  @override
+  void detach() {
+    _disposeSnapshot();
+    super.detach();
+  }
+
+  bool _ensureSnapshot() {
+    if (_snapshot != null &&
+        _snapshotShader != null &&
+        _snapshotSize == size &&
+        _snapshotDpr == _devicePixelRatio &&
+        _snapshotOverflow == _clipOverflow) {
+      return true;
+    }
+    if (_snapshotUnsupported &&
+        _snapshotSize == size &&
+        _snapshotOverflow == _clipOverflow) {
+      return false;
+    }
+
+    _disposeSnapshot();
+    final pad = _clipOverflow;
+    final bounds = Rect.fromLTRB(
+      -pad,
+      -pad,
+      size.width + pad,
+      size.height + pad,
+    );
+    if (size.isEmpty || bounds.isEmpty) return false;
+
+    final layer = OffsetLayer();
+    final childContext = _EcSnapshotPaintingContext(layer, bounds);
+    super.paint(childContext, Offset.zero);
+    childContext.finishRecording();
+    if (!layer.supportsRasterization()) {
+      layer.dispose();
+      _snapshotUnsupported = true;
+      _snapshotSize = size;
+      _snapshotOverflow = _clipOverflow;
+      _syncCompositingState();
+      return false;
+    }
+
+    final image = layer.toImageSync(bounds, pixelRatio: _devicePixelRatio);
+    layer.dispose();
+    _snapshot = image;
+    _snapshotShader = ui.ImageShader(
+      image,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      Float64List.fromList(Matrix4.identity().storage),
+      filterQuality: .low,
+    );
+    _snapshotSize = size;
+    _snapshotDpr = _devicePixelRatio;
+    _snapshotOverflow = _clipOverflow;
+    return true;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) {
+      clearLayers();
+      return;
+    }
+    if (isAtRest) {
+      clearLayers();
+      super.paint(context, offset);
+      return;
+    }
+
+    final r = remaining.clamp(0.0, 1.0);
+    if (r >= 1.0 && _fadeStrength >= 1.0) {
+      return;
+    }
+
+    if (!_ensureSnapshot()) {
+      final alpha = ui.Color.getAlphaFromOpacity(
+        _computeFadeOpacity(_fadeStrength, r),
+      );
+      if (alpha == 0) {
+        _fallbackOpacityLayer.layer = null;
+        return;
+      }
+      if (alpha < 255) {
+        _fallbackOpacityLayer.layer = context.pushOpacity(
+          offset,
+          alpha,
+          super.paint,
+          oldLayer: _fallbackOpacityLayer.layer,
+        );
+      } else {
+        _fallbackOpacityLayer.layer = null;
+        super.paint(context, offset);
+      }
+      return;
+    }
+
+    _fallbackOpacityLayer.layer = null;
+    final image = _snapshot!;
+    var mesh = _mesh;
+    if (mesh == null ||
+        !mesh.matches(
+          size: size,
+          clipOverflow: _clipOverflow,
+          tileSize: _tileSize,
+          shape: _shape,
+          direction: _direction,
+          seed: _seed,
+          minScale: _minScale,
+          maxScale: _maxScale,
+          rotation: _rotation,
+          imageWidth: image.width,
+          imageHeight: image.height,
+        )) {
+      mesh = _ShatterMesh.build(
+        size: size,
+        clipOverflow: _clipOverflow,
+        tileSize: _tileSize,
+        shape: _shape,
+        direction: _direction,
+        seed: _seed,
+        minScale: _minScale,
+        maxScale: _maxScale,
+        rotation: _rotation,
+        imageWidth: image.width,
+        imageHeight: image.height,
+      );
+      _mesh = mesh;
+    }
+
+    final lifespan = 1.0 - _stagger;
+    final rel = mesh.relPositions;
+    final pos = mesh.positions;
+    final cols = mesh.colors;
+    final pieces = mesh.pieces;
+
+    for (var i = 0; i < pieces.length; i++) {
+      final p = pieces[i];
+      final localR = ((r - p.delayFactor * _stagger) / lifespan).clamp(
+        0.0,
+        1.0,
+      );
+      final fadeProgress = (localR / p.fadeEnd).clamp(0.0, 1.0);
+      final alpha = (255.0 * (1.0 - _fadeStrength * fadeProgress))
+          .round()
+          .clamp(0, 255);
+      final color = (alpha << 24) | 0x00FFFFFF;
+      final pieceScale = math.max(0.0, 1.0 + (p.targetScale - 1.0) * localR);
+      final pieceAngle = p.rotRad * localR;
+      final cosA = math.cos(pieceAngle) * pieceScale;
+      final sinA = math.sin(pieceAngle) * pieceScale;
+      final baseDir = _computeTranslationOffset(
+        size,
+        _direction,
+        localR,
+        _translateFactor,
+        _distance,
+      );
+      final tx =
+          p.cx +
+          baseDir.dx * p.speed +
+          p.scatterX * _scatter * p.speed * localR;
+      final ty =
+          p.cy +
+          baseDir.dy * p.speed +
+          p.scatterY * _scatter * p.speed * localR;
+
+      final start = p.vertexStart;
+      final end = start + p.vertexCount;
+      for (var v = start; v < end; v++) {
+        cols[v] = color;
+        final o = v * 2;
+        final rx = rel[o];
+        final ry = rel[o + 1];
+        pos[o] = tx + rx * cosA - ry * sinA;
+        pos[o + 1] = ty + rx * sinA + ry * cosA;
+      }
+    }
+
+    final vertices = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      pos,
+      textureCoordinates: mesh.uvs,
+      colors: cols,
+    );
+    _verticesPaint.shader = _snapshotShader;
+    final canvas = context.canvas;
+    if (offset != .zero) {
+      canvas.save();
+      canvas.translate(offset.dx, offset.dy);
+      canvas.drawVertices(vertices, ui.BlendMode.modulate, _verticesPaint);
+      canvas.restore();
+    } else {
+      canvas.drawVertices(vertices, ui.BlendMode.modulate, _verticesPaint);
+    }
+    vertices.dispose();
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (isAtRest) {
+      return super.hitTest(result, position: position);
+    }
+    if (_animation.value <= 0.0) return false;
+    return super.hitTest(result, position: position);
   }
 }

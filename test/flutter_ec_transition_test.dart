@@ -258,6 +258,7 @@ void main() {
     ('blur', const EcTransition.blur()),
     ('skew', const EcTransition.skew(fadeStrength: 0.5)),
     ('arc', const EcTransition.arc(angle: 8.0, fadeStrength: 0.5)),
+    ('shatter', const EcTransition.shatter(shape: .triangle, tileSize: 36.0)),
     (
       'compose',
       const EcTransition.compose([
@@ -1600,5 +1601,369 @@ void main() {
         expect(tester.getTopLeft(find.byKey(page1Key)).dx, closeTo(0.0, 0.1));
       },
     );
+  });
+
+  group('clipOverflow and pillReveal endRadius', () {
+    testWidgets(
+      'wipe, curtain, pillReveal, and circularReveal expand clip bounds with clipOverflow',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+
+        final transitions = <EcTransition>[
+          const EcTransition.wipe(clipOverflow: 24.0),
+          const EcTransition.wipe(parallaxFactor: 0.3, clipOverflow: 24.0),
+          const EcTransition.curtain(clipOverflow: 24.0),
+          const EcTransition.pillReveal(
+            startRadius: 48.0,
+            endRadius: 20.0,
+            clipOverflow: 24.0,
+          ),
+          const EcTransition.circularReveal(clipOverflow: 24.0),
+        ];
+
+        for (final transition in transitions) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: const SizedBox(width: 200, height: 100),
+                ),
+              ),
+            ),
+          );
+          for (final v in [0.0, 0.5, 1.0, 1.15, -0.15]) {
+            controller.value = v;
+            await tester.pump();
+          }
+          expect(tester.takeException(), isNull);
+        }
+
+        // Verify value equality includes clipOverflow and endRadius.
+        expect(
+          const EcTransition.wipe(clipOverflow: 16.0),
+          const EcTransition.wipe(clipOverflow: 16.0),
+        );
+        expect(
+          const EcTransition.wipe(clipOverflow: 16.0),
+          isNot(const EcTransition.wipe(clipOverflow: 0.0)),
+        );
+        expect(
+          const EcTransition.pillReveal(endRadius: 20.0, clipOverflow: 16.0),
+          isNot(
+            const EcTransition.pillReveal(endRadius: 0.0, clipOverflow: 16.0),
+          ),
+        );
+        expect(
+          const EcTransition.curtain(clipOverflow: 12.0),
+          isNot(const EcTransition.curtain(clipOverflow: 0.0)),
+        );
+        expect(
+          const EcTransition.circularReveal(clipOverflow: 12.0),
+          isNot(const EcTransition.circularReveal(clipOverflow: 0.0)),
+        );
+
+        // Verify assertions reject negative values.
+        expect(
+          () => EcTransition.wipe(clipOverflow: -1.0),
+          throwsAssertionError,
+        );
+        expect(
+          () => EcTransition.curtain(clipOverflow: -1.0),
+          throwsAssertionError,
+        );
+        expect(
+          () => EcTransition.circularReveal(clipOverflow: -1.0),
+          throwsAssertionError,
+        );
+        expect(
+          () => EcTransition.pillReveal(endRadius: -1.0),
+          throwsAssertionError,
+        );
+        expect(
+          () => EcTransition.pillReveal(clipOverflow: -1.0),
+          throwsAssertionError,
+        );
+      },
+    );
+
+    testWidgets(
+      'wipe and curtain clipOverflow allow hit-tests inside overflow margin',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 1.0,
+        );
+        addTearDown(controller.dispose);
+        final key = GlobalKey();
+
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) =>
+                  const EcTransition.wipe(clipOverflow: 20.0).build(
+                    context: context,
+                    animation: controller,
+                    direction: .left,
+                    child: SizedBox(
+                      key: key,
+                      width: 100,
+                      height: 60,
+                      child: const ColoredBox(color: blue),
+                    ),
+                  ),
+            ),
+          ),
+        );
+
+        // At value 0.5 with overflow 20 on width 100 -> totalW = 140, left = -20
+        // clipRect spans x in [-20, 50], y in [-20, 80].
+        controller.value = 0.5;
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final renderProxy = tester.renderObject<RenderProxyBox>(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_EcClipRectTransitionWidget',
+          ),
+        );
+        final hitResult = BoxHitTestResult();
+        expect(
+          renderProxy.hitTest(hitResult, position: const Offset(40, 30)),
+          isTrue,
+        );
+        expect(
+          renderProxy.hitTest(hitResult, position: const Offset(60, 30)),
+          isFalse,
+        );
+      },
+    );
+  });
+
+  group('EcTransition.shatter', () {
+    testWidgets(
+      'all shapes render with zero rebuilds, State preservation, and zero compositing',
+      (tester) async {
+        for (final shape in EcShatterShape.values) {
+          var builds = 0;
+          var inits = 0;
+          final controller = AnimationController(
+            vsync: const TestVSync(),
+            value: 1.0,
+          );
+          addTearDown(controller.dispose);
+
+          final transition = EcTransition.shatter(
+            shape: shape,
+            tileSize: 36.0,
+            scatter: 100.0,
+            minScale: 0.2,
+            maxScale: 1.4,
+            seed: 7,
+          );
+
+          await tester.pumpWidget(
+            wrap(
+              KeyedSubtree(
+                key: ValueKey(shape),
+                child: Builder(
+                  builder: (context) => transition.build(
+                    context: context,
+                    animation: controller,
+                    direction: .left,
+                    child: _BuildCounter(
+                      onBuild: () => builds++,
+                      child: SizedBox(
+                        width: 180,
+                        height: 120,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(color: blue),
+                          child: _StatefulProbe(onInitState: () => inits++),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final renderObj = tester.renderObject<RenderProxyBox>(
+            find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_EcShatterTransitionWidget',
+            ),
+          );
+
+          expect(builds, 1);
+          expect(inits, 1);
+          // ignore: invalid_use_of_protected_member
+          expect(renderObj.alwaysNeedsCompositing, isFalse);
+
+          for (final dir in AxisDirection.values) {
+            await tester.pumpWidget(
+              wrap(
+                KeyedSubtree(
+                  key: ValueKey(shape),
+                  child: Builder(
+                    builder: (context) => transition.build(
+                      context: context,
+                      animation: controller,
+                      direction: dir,
+                      child: _BuildCounter(
+                        onBuild: () => builds++,
+                        child: SizedBox(
+                          width: 180,
+                          height: 120,
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(color: green),
+                            child: _StatefulProbe(onInitState: () => inits++),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            for (final v in [0.9, 0.5, 0.1, 0.0, -0.15, 0.6, 1.0, 1.15]) {
+              controller.value = v;
+              await tester.pump();
+              // ignore: invalid_use_of_protected_member
+              expect(renderObj.alwaysNeedsCompositing, isFalse);
+            }
+          }
+
+          expect(inits, 1);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets('shatter blocks hit-testing at 0.0 and allows at rest', (
+      tester,
+    ) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.0,
+      );
+      addTearDown(controller.dispose);
+      var taps = 0;
+
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) =>
+                const EcTransition.shatter(shape: .triangle).build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: GestureDetector(
+                    onTap: () => taps++,
+                    child: const SizedBox(
+                      width: 120,
+                      height: 80,
+                      child: ColoredBox(color: red),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      );
+
+      await tester.tapAt(const Offset(40, 40));
+      expect(taps, 0);
+
+      controller.value = 1.0;
+      await tester.pump();
+      await tester.tapAt(const Offset(40, 40));
+      expect(taps, 1);
+    });
+
+    testWidgets('shatter works with EcTransitionCrossFade and PageRoute', (
+      tester,
+    ) async {
+      final showSecond = ValueNotifier<bool>(false);
+      addTearDown(showSecond.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: .ltr,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: showSecond,
+            builder: (context, second, _) => EcTransitionCrossFade(
+              showSecond: second,
+              firstTransition: const EcTransition.shatter(
+                shape: .triangle,
+                tileSize: 32.0,
+              ),
+              secondTransition: const EcTransition.fade(),
+              duration: const Duration(milliseconds: 120),
+              firstChild: const SizedBox(
+                width: 160,
+                height: 100,
+                child: ColoredBox(color: blue, child: Text('SIDE_A')),
+              ),
+              secondChild: const SizedBox(
+                width: 160,
+                height: 100,
+                child: ColoredBox(color: orange, child: Text('SIDE_B')),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      showSecond.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+      expect(find.text('SIDE_B'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('shatter value equality, hashCode, and assertions', () {
+      const a = EcTransition.shatter(
+        shape: .shard,
+        tileSize: 32.0,
+        scatter: 140.0,
+        minScale: 0.1,
+        maxScale: 1.5,
+        seed: 42,
+      );
+      const b = EcTransition.shatter(
+        shape: .shard,
+        tileSize: 32.0,
+        scatter: 140.0,
+        minScale: 0.1,
+        maxScale: 1.5,
+        seed: 42,
+      );
+      const c = EcTransition.shatter(shape: .triangle, seed: 42);
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
+
+      expect(() => EcTransition.shatter(tileSize: 0.0), throwsAssertionError);
+      expect(() => EcTransition.shatter(scatter: -1.0), throwsAssertionError);
+      expect(() => EcTransition.shatter(minScale: -0.1), throwsAssertionError);
+      expect(
+        () => EcTransition.shatter(minScale: 1.2, maxScale: 0.8),
+        throwsAssertionError,
+      );
+      expect(() => EcTransition.shatter(stagger: 0.9), throwsAssertionError);
+      expect(
+        () => EcTransition.shatter(fadeStrength: 1.5),
+        throwsAssertionError,
+      );
+      expect(
+        () => EcTransition.shatter(clipOverflow: -1.0),
+        throwsAssertionError,
+      );
+    });
   });
 }

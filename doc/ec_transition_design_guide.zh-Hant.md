@@ -10,6 +10,7 @@
 - **僅觸發繪製層更新**：動畫監聽回呼僅能呼叫 `markNeedsPaint()`、`markNeedsSemanticsUpdate()`（以及在合成狀態切換時呼叫 `markNeedsCompositingBitsUpdate()`），嚴禁每幀觸發 `markNeedsLayout()` 或重建 Widget。
 - **圖層句柄管理**：所有推入的合成圖層（`OpacityLayer`、`ClipRectLayer`、`ClipRRectLayer`、`ClipPathLayer`、`ImageFilterLayer`）須透過 `LayerHandle<T>` 管理，不使用時及 `dispose()` 時立即設為 `null`。
 - **動畫期間平滑光柵化防文字抖動**：所有位移／變換轉場（`slide`、`float`、`perspective`、`rotate`、`stretch`、`skew`、`arc`、帶視差的 `wipe` 與帶位移／縮放的 `blur`）在 `!isAtRest` 期間統一透過 `ImageFilterLayer` + `ui.ImageFilter.matrix(..., filterQuality: .low)` 整張光柵化變換，避免桌面渲染器（Skia / FreeType）逐幀重新 hinting 文字而產生跳動與錯位；一旦回到靜止期（`animation.value == 1.0`）立即清空所有濾鏡層，恢復原生銳利文字與零開銷。
+- **快照碎片轉場生命週期**：需要拆分子樹的轉場（`shatter`）僅在離開靜止時透過 `OffsetLayer.toImageSync` 擷取單張 `ui.Image` 快照，以預配置型別陣列（`Float32List` / `Int32List`）於單次 `Canvas.drawVertices` 繪製所有碎片；須檢查 `supportsRasterization()` 並對無法光柵化的子樹（如 `PlatformView`）提供淡入淡出退路，且於靜止（`value >= 1.0`）、`detach()`、`dispose()` 時立即呼叫 `image.dispose()` 釋放顯存。
 
 ## 2. 靜止期零開銷（Idle Fast Path）
 
@@ -26,6 +27,7 @@
 - **過衝曲線安全夾限**：針對 `Curves.easeOutBack` 等會產生 `[0.0, 1.0]` 以外數值的曲線：
   - 透明度一律夾限至 `[0.0, 1.0]`。
   - 裁切進度（`wipe`、`curtain`、`pillReveal`、`circularReveal`）一律夾限至 `[0.0, 1.0]`。
+  - 裁切類轉場提供 `clipOverflow >= 0.0`（以及 `pillReveal.endRadius >= 0.0`），確保超出子元件邊界的 `BoxShadow` 不會被硬切或於靜止期突然彈出。
   - 高斯模糊 `sigma` 以 `math.max(0.0, ...)` 防護負值。
   - `skew`、`arc` 的 `math.sin` 相位輸入夾限至 `[0.0, 1.0]`。
   - 幾何變換（`slide`、`float`、`rotate`、`perspective`）允許自然過衝。

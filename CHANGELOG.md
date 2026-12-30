@@ -1,3 +1,9 @@
+## 0.8.1
+
+* Added `EcTransition.shatter(...)` and `EcShatterShape` (`square`, `triangle`, `shard`) — a snapshot-based fragment transition (`OffsetLayer.toImageSync` + single `Canvas.drawVertices` call) with varying fragment speed, directional stagger, rotation, and per-piece scale depth (`minScale`–`maxScale`). Disposes GPU snapshot memory immediately at rest, detach, and dispose, with a clean opacity fallback for non-rasterizable children.
+* Added `clipOverflow` to `wipe`, `circularReveal`, `pillReveal`, and `curtain`, plus `endRadius` to `pillReveal`, preventing hard-clipped overflowing `BoxShadow` decorations and corner shadow pop-in.
+* Demo upgrades: added Light / Dark theme toggle, `Shatter: Square / Triangle / Shard` presets, `clipOverflow` / `endRadius` / shatter sliders, Dual-Side Card `Hover me` badge with click cursor, automatic shadow disable for 3D Cube (with manual toggle), and `Custom (Mix & Match)` dual-transition selectors with an explanatory note.
+
 ## 0.8.0
 
 * Added `EcTransitionPage<T>` (`Page<T>`) for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder`.

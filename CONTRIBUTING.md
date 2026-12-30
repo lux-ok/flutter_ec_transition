@@ -11,15 +11,16 @@ Thank you for contributing. This repository follows a strict `dev` → `main` re
 
 ## Architecture & Conventions
 
-Before making changes, review the design document under `doc/`:
+Before making changes, review the design guide under `doc/`:
 
-- [EcTransition Design](doc/ec_transition_design.md)
+- [EcTransition Design Guide (English)](doc/ec_transition_design_guide.md)
+- [EcTransition Design Guide (繁體中文)](doc/ec_transition_design_guide.zh-Hant.md)
 
 Key expectations:
 
 - **Zero third-party dependencies in core**: `lib/` may only depend on Dart SDK libraries and Flutter's `foundation` / `rendering` / `widgets` layers (no `material_ui` or `flutter/material.dart`).
 - Maintain zero per-frame `setState` / widget rebuilds, zero resting compositing/layer overhead, and relayout-safe hit-testing (`_cachedSize`).
-- Keep `example/` as a minimal `pub.dev` usage example (no platform runners); full 6-platform interactive showcases belong in `demo/` when added (deployed to GitHub Pages).
+- Keep `example/` as a minimal `pub.dev` usage example (no platform runners); add full 6-platform interactive showcases in `demo/` (deployed to GitHub Pages).
 - Include tests for new behavior, performance invariants, equality, and edge cases.
 
 ## Pre-PR Verification Commands
@@ -27,8 +28,9 @@ Key expectations:
 Run these locally before opening a PR (matches `.github/workflows/ci.yml`):
 
 ```bash
-dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/
+dart format --output=none --set-exit-if-changed lib/ test/ example/lib/ example/test/ demo/lib/ demo/test/
 flutter analyze
 flutter test
 (cd example && flutter analyze && flutter test)
+(cd demo && flutter analyze && flutter test)
 ```

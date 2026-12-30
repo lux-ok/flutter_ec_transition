@@ -40,11 +40,12 @@ final class _EcSlideTransition extends EcTransition {
   }) => _EcMatrixTransitionWidget(
     animation: animation,
     compositingEvaluator: (value) {
-      if (fadeStrength <= 0.0) return false;
+      final remaining = 1.0 - value;
       final alpha = ui.Color.getAlphaFromOpacity(
-        _computeFadeOpacity(fadeStrength, 1.0 - value),
+        _computeFadeOpacity(fadeStrength, remaining),
       );
-      return alpha > 0 && alpha < 255;
+      if (alpha == 0) return false;
+      return translateFactor != 0.0 || alpha < 255;
     },
     evaluator: (size, value) {
       final remaining = 1.0 - value;
@@ -126,11 +127,16 @@ final class _EcFloatTransition extends EcTransition {
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
-        if (fadeStrength <= 0.0) return false;
+        final remaining = 1.0 - value;
+        final currentScale = 1.0 - (1.0 - scale) * remaining;
+        if (currentScale <= 0.0) return false;
         final alpha = ui.Color.getAlphaFromOpacity(
-          _computeFadeOpacity(fadeStrength, 1.0 - value),
+          _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return currentScale != 1.0 ||
+            effectiveTranslateFactor != 0.0 ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;
@@ -274,11 +280,16 @@ final class _EcStretchTransition extends EcTransition {
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
-        if (fadeStrength <= 0.0) return false;
+        final remaining = 1.0 - value;
+        final currentScale = 1.0 - (1.0 - minScale) * remaining;
+        if (currentScale <= 0.0) return false;
         final alpha = ui.Color.getAlphaFromOpacity(
-          _computeFadeOpacity(fadeStrength, 1.0 - value),
+          _computeFadeOpacity(fadeStrength, remaining),
         );
-        return alpha > 0 && alpha < 255;
+        if (alpha == 0) return false;
+        return currentScale != 1.0 ||
+            effectiveTranslateFactor != 0.0 ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;

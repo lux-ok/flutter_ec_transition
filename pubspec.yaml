@@ -1,6 +1,6 @@
 name: flutter_ec_transition
 description: "High-performance, zero-rebuild declarative widget transitions, cross-fade switchers, and page routes for Flutter."
-version: 0.1.0
+version: 0.8.0
 homepage: https://lux-ok.github.io/flutter_ec_transition/
 repository: https://github.com/lux-ok/flutter_ec_transition
 issue_tracker: https://github.com/lux-ok/flutter_ec_transition/issues
@@ -10,6 +10,14 @@ topics:
   - animations
   - route
   - flutter
+
+screenshots:
+  - description: "Interactive Playground with 19 presets, direction, curve, duration, and live code snippet"
+    path: doc/screenshots/playground.webp
+  - description: "Dual-side EcTransitionCrossFade card showcase with 3D flip, cube, and custom transitions"
+    path: doc/screenshots/dual_side_card.webp
+  - description: "EcAnimatedTransition state preservation and EcTransitionPageRoute / EcTransitionPage showcase"
+    path: doc/screenshots/widgets_and_route.webp
 
 environment:
   sdk: ^3.14.0

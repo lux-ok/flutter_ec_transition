@@ -421,6 +421,65 @@ void main() {
     },
   );
 
+  testWidgets(
+    'active transforms enable compositing for smooth rasterization and disable it at rest',
+    (tester) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        value: 0.5,
+      );
+      addTearDown(controller.dispose);
+
+      for (final (name, transition) in const <(String, EcTransition)>[
+        ('slide', EcTransition.slide()),
+        ('float', EcTransition.float()),
+        ('perspective', EcTransition.perspective()),
+        ('rotate', EcTransition.rotate()),
+        ('skew', EcTransition.skew()),
+        ('arc', EcTransition.arc()),
+        ('stretch', EcTransition.stretch()),
+        ('parallaxWipe', EcTransition.wipe(parallaxFactor: 0.35)),
+      ]) {
+        final boxKey = GlobalKey();
+        controller.value = 0.5;
+
+        await tester.pumpWidget(
+          wrap(
+            KeyedSubtree(
+              key: ValueKey('active_comp_$name'),
+              child: Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  direction: .left,
+                  child: SizedBox(key: boxKey, width: 200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final childBox = tester.renderObject<RenderBox>(find.byKey(boxKey));
+        final renderTransition = childBox.parent! as RenderProxyBox;
+        expect(
+          // ignore: invalid_use_of_protected_member
+          renderTransition.alwaysNeedsCompositing,
+          isTrue,
+          reason: '$name should rasterize via composited layer while active',
+        );
+
+        controller.value = 1.0;
+        await tester.pump();
+        expect(
+          // ignore: invalid_use_of_protected_member
+          renderTransition.alwaysNeedsCompositing,
+          isFalse,
+          reason: '$name should disable compositing at rest',
+        );
+      }
+    },
+  );
+
   // ===========================================================================
   // Overshoot & multi-direction smoke tests
   // ===========================================================================
@@ -1446,6 +1505,91 @@ void main() {
         expect(page2Builds, 1);
 
         navKey.currentState!.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(page1Builds, 1);
+        expect(page2Builds, 1);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(page2Key), findsNothing);
+        expect(tester.getTopLeft(find.byKey(page1Key)).dx, closeTo(0.0, 0.1));
+      },
+    );
+  });
+
+  group('EcTransitionPage', () {
+    testWidgets(
+      'creates EcTransitionPageRoute for Navigator 2.0 pages with zero per-frame rebuilds',
+      (tester) async {
+        var page1Builds = 0;
+        var page2Builds = 0;
+        final page1Key = GlobalKey();
+        final page2Key = GlobalKey();
+        final showSecond = ValueNotifier<bool>(false);
+        addTearDown(showSecond.dispose);
+
+        final page1 = EcTransitionPage<void>(
+          key: const ValueKey('page1'),
+          name: '/page1',
+          transition: const EcTransition.slide(),
+          secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+          direction: .right,
+          curve: Curves.linear,
+          transitionDuration: const Duration(milliseconds: 200),
+          child: _BuildCounter(
+            onBuild: () => page1Builds++,
+            child: SizedBox.expand(key: page1Key, child: const Text('PAGE_1')),
+          ),
+        );
+
+        final page2 = EcTransitionPage<void>(
+          key: const ValueKey('page2'),
+          name: '/page2',
+          transition: const EcTransition.slide(),
+          direction: .right,
+          curve: Curves.linear,
+          transitionDuration: const Duration(milliseconds: 200),
+          child: _BuildCounter(
+            onBuild: () => page2Builds++,
+            child: SizedBox.expand(key: page2Key, child: const Text('PAGE_2')),
+          ),
+        );
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .ltr,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: showSecond,
+              builder: (context, second, _) => Navigator(
+                pages: [page1, if (second) page2],
+                onDidRemovePage: (_) {},
+              ),
+            ),
+          ),
+        );
+
+        expect(page1Builds, 1);
+        expect(find.byKey(page2Key), findsNothing);
+
+        final route1 = ModalRoute.of(page1Key.currentContext!);
+        expect(route1, isA<EcTransitionPageRoute<void>>());
+        expect(route1!.settings, same(page1));
+
+        showSecond.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          tester.getTopLeft(find.byKey(page1Key)).dx,
+          closeTo(-120.0, 1.0),
+        );
+        expect(tester.getTopLeft(find.byKey(page2Key)).dx, closeTo(400.0, 1.0));
+        expect(page1Builds, 1);
+        expect(page2Builds, 1);
+
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.byKey(page2Key)).dx, closeTo(0.0, 0.1));
+
+        showSecond.value = false;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         expect(page1Builds, 1);

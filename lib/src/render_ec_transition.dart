@@ -154,8 +154,6 @@ final class _RenderEcMatrixTransition extends _RenderEcTransitionBox {
   _MatrixEval _evaluator;
   _CompositingEval _compositingEvaluator;
 
-  final LayerHandle<TransformLayer> _transformLayer =
-      LayerHandle<TransformLayer>();
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
   final LayerHandle<ImageFilterLayer> _filterLayer =
       LayerHandle<ImageFilterLayer>();
@@ -177,7 +175,6 @@ final class _RenderEcMatrixTransition extends _RenderEcTransitionBox {
 
   @override
   void clearLayers() {
-    _transformLayer.layer = null;
     _opacityLayer.layer = null;
     _filterLayer.layer = null;
   }
@@ -202,39 +199,37 @@ final class _RenderEcMatrixTransition extends _RenderEcTransitionBox {
 
     void paintTransformed(PaintingContext ctx, Offset off) {
       final matrix = frame.matrix;
-      if (matrix == null) {
-        _transformLayer.layer = null;
-        _filterLayer.layer = null;
-        super.paint(ctx, off + frame.offset);
-        return;
-      }
-
-      final quality = frame.filterQuality;
-      if (quality != null) {
-        _transformLayer.layer = null;
-        final layerMatrix = off == .zero
+      final Matrix4 layerMatrix;
+      if (matrix != null) {
+        final det = matrix.determinant();
+        if (det == 0.0 || !det.isFinite) {
+          _filterLayer.layer = null;
+          return;
+        }
+        layerMatrix = off == .zero
             ? matrix
             : (Matrix4.translationValues(off.dx, off.dy, 0.0)
                 ..multiply(matrix)
                 ..translateByDouble(-off.dx, -off.dy, 0.0, 1.0));
-        final layer = _filterLayer.layer ?? ImageFilterLayer();
-        layer.imageFilter = ui.ImageFilter.matrix(
-          layerMatrix.storage,
-          filterQuality: quality,
+      } else if (frame.offset != .zero) {
+        layerMatrix = Matrix4.translationValues(
+          frame.offset.dx,
+          frame.offset.dy,
+          0.0,
         );
-        _filterLayer.layer = layer;
-        ctx.pushLayer(layer, super.paint, off);
+      } else {
+        _filterLayer.layer = null;
+        super.paint(ctx, off);
         return;
       }
 
-      _filterLayer.layer = null;
-      _transformLayer.layer = ctx.pushTransform(
-        needsCompositing,
-        off,
-        matrix,
-        super.paint,
-        oldLayer: _transformLayer.layer,
+      final layer = _filterLayer.layer ?? ImageFilterLayer();
+      layer.imageFilter = ui.ImageFilter.matrix(
+        layerMatrix.storage,
+        filterQuality: frame.filterQuality ?? .low,
       );
+      _filterLayer.layer = layer;
+      ctx.pushLayer(layer, super.paint, off);
     }
 
     if (frame.opacity < 1.0) {
@@ -456,6 +451,8 @@ final class _RenderEcClipRectTransition extends _RenderEcTransitionBox {
 
   final LayerHandle<ClipRectLayer> _clipLayer = LayerHandle<ClipRectLayer>();
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
+  final LayerHandle<ImageFilterLayer> _filterLayer =
+      LayerHandle<ImageFilterLayer>();
 
   void updateConfig({
     required _ClipRectEval clipEvaluator,
@@ -477,6 +474,7 @@ final class _RenderEcClipRectTransition extends _RenderEcTransitionBox {
   @override
   bool computeNeedsCompositing() {
     if (isAtRest) return false;
+    if (_offsetEvaluator != null) return true;
     if (_fadeStrength > 0.0) {
       final opacity = _computeFadeOpacity(_fadeStrength, remaining);
       if (opacity > 0.0 && opacity < 1.0) return true;
@@ -488,6 +486,7 @@ final class _RenderEcClipRectTransition extends _RenderEcTransitionBox {
   void clearLayers() {
     _clipLayer.layer = null;
     _opacityLayer.layer = null;
+    _filterLayer.layer = null;
   }
 
   @override
@@ -518,17 +517,32 @@ final class _RenderEcClipRectTransition extends _RenderEcTransitionBox {
 
     final innerOffset = _offsetEvaluator?.call(size, remaining) ?? .zero;
 
+    void paintOffset(PaintingContext ctx, Offset off) {
+      if (innerOffset == .zero) {
+        _filterLayer.layer = null;
+        super.paint(ctx, off);
+        return;
+      }
+      final layer = _filterLayer.layer ?? ImageFilterLayer();
+      layer.imageFilter = ui.ImageFilter.matrix(
+        Matrix4.translationValues(innerOffset.dx, innerOffset.dy, 0.0).storage,
+        filterQuality: .low,
+      );
+      _filterLayer.layer = layer;
+      ctx.pushLayer(layer, super.paint, off);
+    }
+
     void paintClipped(PaintingContext ctx, Offset off) {
       if (alpha < 255) {
         _opacityLayer.layer = ctx.pushOpacity(
           off,
           alpha,
-          (innerCtx, innerOff) => super.paint(innerCtx, innerOff + innerOffset),
+          paintOffset,
           oldLayer: _opacityLayer.layer,
         );
       } else {
         _opacityLayer.layer = null;
-        super.paint(ctx, off + innerOffset);
+        paintOffset(ctx, off);
       }
     }
 
@@ -1038,8 +1052,8 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
 
   final LayerHandle<ImageFilterLayer> _blurLayer =
       LayerHandle<ImageFilterLayer>();
-  final LayerHandle<TransformLayer> _transformLayer =
-      LayerHandle<TransformLayer>();
+  final LayerHandle<ImageFilterLayer> _matrixFilterLayer =
+      LayerHandle<ImageFilterLayer>();
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
 
   void updateConfig({
@@ -1091,15 +1105,17 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
   @override
   bool computeNeedsCompositing() {
     if (isAtRest) return false;
-    if (_currentSigma > 0.001) return true;
     final alpha = ui.Color.getAlphaFromOpacity(_currentOpacity);
-    return alpha > 0 && alpha < 255;
+    if (alpha == 0) return false;
+    if (_currentSigma > 0.001) return true;
+    if (_scale != 1.0 || _translateFactor != 0.0) return true;
+    return alpha < 255;
   }
 
   @override
   void clearLayers() {
     _blurLayer.layer = null;
-    _transformLayer.layer = null;
+    _matrixFilterLayer.layer = null;
     _opacityLayer.layer = null;
   }
 
@@ -1133,18 +1149,37 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
     final transformMatrix = _computeTransformMatrix(size, translation);
 
     void paintTransformed(PaintingContext ctx, Offset off) {
-      if (transformMatrix == null) {
-        _transformLayer.layer = null;
-        super.paint(ctx, off + translation);
+      final Matrix4 layerMatrix;
+      if (transformMatrix != null) {
+        final det = transformMatrix.determinant();
+        if (det == 0.0 || !det.isFinite) {
+          _matrixFilterLayer.layer = null;
+          return;
+        }
+        layerMatrix = off == .zero
+            ? transformMatrix
+            : (Matrix4.translationValues(off.dx, off.dy, 0.0)
+                ..multiply(transformMatrix)
+                ..translateByDouble(-off.dx, -off.dy, 0.0, 1.0));
+      } else if (translation != .zero) {
+        layerMatrix = Matrix4.translationValues(
+          translation.dx,
+          translation.dy,
+          0.0,
+        );
+      } else {
+        _matrixFilterLayer.layer = null;
+        super.paint(ctx, off);
         return;
       }
-      _transformLayer.layer = ctx.pushTransform(
-        needsCompositing,
-        off,
-        transformMatrix,
-        super.paint,
-        oldLayer: _transformLayer.layer,
+
+      final layer = _matrixFilterLayer.layer ?? ImageFilterLayer();
+      layer.imageFilter = ui.ImageFilter.matrix(
+        layerMatrix.storage,
+        filterQuality: .low,
       );
+      _matrixFilterLayer.layer = layer;
+      ctx.pushLayer(layer, super.paint, off);
     }
 
     void paintBlurred(PaintingContext ctx, Offset off) {

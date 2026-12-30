@@ -23,3 +23,9 @@
 - [x] **1. 增加日夜模式**：`AppBar` 右上角新增 Light / Dark 切換按鈕。
 - [x] **2. Dual-Side Card 互動提示**：卡片右上角加上 `Hover me` 徽章，並將滑鼠游標設為 `SystemMouseCursors.click`。
 - [x] **3. Dual-Side Card 自由組合說明與選擇器**：在預設選項下方清楚標示可自由組合任意 `EcTransition`，並新增 `Custom (Mix & Match)` 模式可即時任選 `firstTransition` 與 `secondTransition`。
+
+## 長期優化（待多版本實戰評估）
+
+- [ ] **依平台條件啟用動畫光柵化（Skia 桌面 vs Web / Impeller）**
+  - **背景**：文字逐幀 hinting 跳動問題僅出現在 Linux 桌面（Skia + 系統 FreeType/`fontconfig`），Web（CanvasKit / SkWasm）與 Impeller（iOS / Android / macOS）並無此現象。
+  - **方向**：長期評估在 `render_ec_transition.dart` 僅於桌面 Skia 平台預設啟用 `ImageFilter.matrix(..., filterQuality: .low)`，或提供可選參數讓使用者控制，使 Web 與 Impeller 兼顧文字全程銳利度並減少一層離屏光柵化開銷。

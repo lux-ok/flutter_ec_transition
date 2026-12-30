@@ -1156,7 +1156,7 @@ enum _CrossFadePreset {
   blurToWipe(
     'Blur → Wipe',
     EcTransition.blur(sigma: 12.0),
-    EcTransition.wipe(parallaxFactor: 0.35),
+    EcTransition.wipe(parallaxFactor: 0.35, clipOverflow: 32.0),
     true,
   ),
   blurToCircle(
@@ -1258,6 +1258,7 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
   bool _showSecond = false;
   bool _oppositeDirection = true;
   bool _showShadow = true;
+  double _durationMs = 600.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1293,7 +1294,7 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                         secondTransition: secondTransition,
                         direction: _direction,
                         oppositeDirection: _oppositeDirection,
-                        duration: const Duration(milliseconds: 600),
+                        duration: Duration(milliseconds: _durationMs.round()),
                         firstChild: _PreviewCard(
                           width: 340,
                           height: 220,
@@ -1407,6 +1408,14 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                 ],
                 selected: {_direction},
                 onSelectionChanged: (s) => setState(() => _direction = s.first),
+              ),
+              _LabeledSlider(
+                label: 'Duration (ms)',
+                value: _durationMs,
+                min: 200,
+                max: 1000,
+                divisions: 16,
+                onChanged: (v) => setState(() => _durationMs = v),
               ),
               SwitchListTile(
                 title: const Text('oppositeDirection'),

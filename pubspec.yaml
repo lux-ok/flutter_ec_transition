@@ -11,6 +11,14 @@ topics:
   - route
   - flutter
 
+screenshots:
+  - description: "Interactive Playground with 19 presets, direction, curve, duration, and live code snippet"
+    path: doc/screenshots/playground.webp
+  - description: "Dual-side EcTransitionCrossFade card showcase with 3D flip, cube, and custom transitions"
+    path: doc/screenshots/dual_side_card.webp
+  - description: "EcAnimatedTransition state preservation and EcTransitionPageRoute / EcTransitionPage showcase"
+    path: doc/screenshots/widgets_and_route.webp
+
 environment:
   sdk: ^3.14.0
   flutter: ">=3.50.0"

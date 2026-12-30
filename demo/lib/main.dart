@@ -1258,7 +1258,7 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
   bool _showSecond = false;
   bool _oppositeDirection = true;
   bool _showShadow = true;
-  double _durationMs = 600.0;
+  double _durationMs = 1000.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1413,8 +1413,8 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                 label: 'Duration (ms)',
                 value: _durationMs,
                 min: 200,
-                max: 1000,
-                divisions: 16,
+                max: 2000,
+                divisions: 18,
                 onChanged: (v) => setState(() => _durationMs = v),
               ),
               SwitchListTile(

@@ -8,6 +8,10 @@ High-performance, zero-rebuild declarative widget transitions, dual-side cross-f
 
 ### Live Interactive Demo → [lux-ok.github.io/flutter_ec_transition](https://lux-ok.github.io/flutter_ec_transition/)
 
+| Playground | Dual-Side Card | Widgets & Route |
+| :---: | :---: | :---: |
+| ![Playground](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/playground.webp) | ![Dual-Side Card](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/dual_side_card.webp) | ![Widgets & Route](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/widgets_and_route.webp) |
+
 ---
 
 ## Why `flutter_ec_transition`?

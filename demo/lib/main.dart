@@ -133,8 +133,8 @@ class _PreviewCard extends StatelessWidget {
     required this.subtitle,
     required this.colors,
     required this.icon,
-    this.width = 240,
-    this.height = 172,
+    this.width = 320,
+    this.height = 210,
   });
 
   final String title;
@@ -168,7 +168,7 @@ class _PreviewCard extends StatelessWidget {
       crossAxisAlignment: .start,
       mainAxisAlignment: .spaceBetween,
       children: [
-        Icon(icon, color: const Color(0xFFFFFFFF), size: 30),
+        Icon(icon, color: const Color(0xFFFFFFFF), size: 36),
         Column(
           crossAxisAlignment: .start,
           mainAxisSize: .min,
@@ -179,7 +179,7 @@ class _PreviewCard extends StatelessWidget {
               overflow: .ellipsis,
               style: const TextStyle(
                 color: Color(0xFFFFFFFF),
-                fontSize: 17,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -188,7 +188,7 @@ class _PreviewCard extends StatelessWidget {
               subtitle,
               maxLines: 2,
               overflow: .ellipsis,
-              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 12),
+              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 13),
             ),
           ],
         ),
@@ -205,7 +205,7 @@ class _StageBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      constraints: const BoxConstraints(minHeight: 280),
+      constraints: const BoxConstraints(minHeight: 320),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(24),
@@ -213,8 +213,8 @@ class _StageBox extends StatelessWidget {
       ),
       clipBehavior: .hardEdge,
       alignment: Alignment.center,
-      padding: const EdgeInsets.all(24),
-      child: child,
+      padding: const EdgeInsets.all(10),
+      child: FittedBox(fit: .scaleDown, child: child),
     );
   }
 }
@@ -323,7 +323,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   _TransitionPreset _preset = .slide;
   AxisDirection _direction = .left;
   int _curveIndex = 0;
-  double _durationMs = 450;
+  double _durationMs = 600;
   bool _looping = false;
 
   // Tunable parameters
@@ -852,9 +852,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _LabeledSlider(
         label: 'Duration (ms)',
         value: _durationMs,
-        min: 100,
-        max: 1200,
-        divisions: 22,
+        min: 200,
+        max: 3000,
+        divisions: 28,
         onChanged: (v) => setState(() => _durationMs = v),
       ),
       const Divider(),
@@ -974,8 +974,8 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                 child: GestureDetector(
                   onTap: () => setState(() => _showSecond = !_showSecond),
                   child: SizedBox(
-                    width: 280,
-                    height: 180,
+                    width: 340,
+                    height: 220,
                     child: EcTransitionCrossFade(
                       showSecond: _showSecond,
                       firstTransition: _preset.first,
@@ -984,16 +984,16 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                       oppositeDirection: _oppositeDirection,
                       duration: const Duration(milliseconds: 500),
                       firstChild: const _PreviewCard(
-                        width: 280,
-                        height: 180,
+                        width: 340,
+                        height: 220,
                         title: 'Front Face',
                         subtitle: 'Hover or tap to transition',
                         colors: [Color(0xFF0EA5E9), Color(0xFF6366F1)],
                         icon: Icons.credit_card_rounded,
                       ),
                       secondChild: const _PreviewCard(
-                        width: 280,
-                        height: 180,
+                        width: 340,
+                        height: 220,
                         title: 'Back Face',
                         subtitle: 'Frame-locked: a + b == 1.0',
                         colors: [Color(0xFFF97316), Color(0xFFEC4899)],
@@ -1282,8 +1282,8 @@ class _StatefulDemoBadgeState extends State<_StatefulDemoBadge> {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 240,
-    padding: const EdgeInsets.all(20),
+    width: 300,
+    padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(20),
       gradient: const LinearGradient(

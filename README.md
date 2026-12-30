@@ -1,29 +1,98 @@
 # flutter_ec_transition
 
+[![pub package](https://img.shields.io/pub/v/flutter_ec_transition.svg)](https://pub.dev/packages/flutter_ec_transition)
 [![CI](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml/badge.svg)](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lux-ok/flutter_ec_transition/blob/main/LICENSE)
 
-High-performance, zero-rebuild declarative widget transitions, dual-side cross-fade/flip switchers, and page routes for Flutter — with **zero third-party dependencies** (pure `widgets` layer).
+High-performance, zero-rebuild declarative widget transitions, dual-side cross-fade/flip switchers, and page routes for Flutter — 16 orthogonal `const` transition constructors powered by specialized `RenderProxyBox` engines with **zero third-party dependencies** (pure `widgets` layer).
 
-## Features
+### Live Interactive Demo → [lux-ok.github.io/flutter_ec_transition](https://lux-ok.github.io/flutter_ec_transition/)
 
-- **Zero per-frame widget rebuilds**: Built-in transitions drive specialized `RenderProxyBox` engines directly from `Animation<double>` listeners (`markNeedsPaint` / `markNeedsSemanticsUpdate` only).
-- **Zero resting overhead**: At `animation.value == 1.0`, all `LayerHandle`s and cached `Path`s are cleared, `alwaysNeedsCompositing` returns `false`, and `paint` / `hitTest` short-circuit straight to the child.
-- **Relayout-safe hit-testing**: Cached layout size prevents `!debugNeedsLayout` assertions when child widgets trigger relayouts during pointer dispatch.
-- **16 orthogonal `const` constructors (`sealed class EcTransition`)**:
-  - Core & meta: `none`, `custom`, `compose`
-  - Slide / scale / fade: `slide`, `float` (with optional `alignment`), `fade`, `stretch`
-  - 3D / 2D spatial: `perspective` (with `alignment`, `oppositeEdge`, `rotationAxis`, `hideBack`), `rotate`
-  - Clip & reveal: `wipe` (with optional `parallaxFactor`), `circularReveal`, `pillReveal`, `curtain`
-  - Optical & kinetic: `blur` (child `ImageFilter.blur`, not `BackdropFilter`), `skew`, `arc`
-- **Pure-`widgets` shell components**:
-  - `EcAnimatedTransition`: Implicit `visible: bool` show/hide wrapper for any `EcTransition`.
-  - `EcTransitionCrossFade`: Single-controller dual-side switcher (`a + b == 1.0`) for 3D flip cards, cube cards, and mixed transitions.
-  - `EcTransitionPageRoute<T>`: Pure-`widgets` `PageRoute` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition`.
+---
+
+## Why `flutter_ec_transition`?
+
+- **Zero per-frame widget rebuilds**: Unlike Flutter's `SlideTransition`, `ScaleTransition`, and `RotationTransition` (which extend `AnimatedWidget`), built-in `EcTransition` effects listen to `Animation<double>` directly inside `RenderProxyBox` (`markNeedsPaint()` / `markNeedsSemanticsUpdate()` only — zero layout passes per frame).
+- **Zero resting GPU overhead**: At `animation.value == 1.0`, every `LayerHandle` and cached `Path` is cleared to `null`, `alwaysNeedsCompositing` returns `false`, and `paint()` / `hitTest()` short-circuit straight to the child.
+- **Relayout-safe hit-testing**: Layout size is cached in `performLayout()` so pointer dispatch remains safe even when children trigger `markNeedsLayout()` mid-event (avoiding `!debugNeedsLayout` assertions).
+- **Gesture-ready & declarative**: Every effect is driven purely by `(Animation<double>, AxisDirection, double? distance)` — seamlessly supporting both 1:1 interactive drag scrubbing and declarative animations.
+- **Element & `State` stability**: Transition wrappers stay mounted at the same tree slot across `0.0 ↔ 1.0` so stateful children keep their `State` without a `GlobalKey`.
+- **Overshoot-safe & value-equal**: Opacity, clip progress, blur sigma, and sine phases clamp safely under curves like `Curves.easeOutBack`, and every constructor implements `operator ==` / `hashCode`.
+- **Zero third-party dependencies**: The core library depends strictly on Flutter's `foundation`, `rendering`, and `widgets` layers — not even Material.
+
+---
+
+## Available Transitions (16 Orthogonal Constructors)
+
+### Core & Composition (3)
+
+| Factory | Purpose |
+| --- | --- |
+| `EcTransition.none()` | No-op pass-through (`isNone == true`) |
+| `EcTransition.custom(builder)` | Delegate to an `EcTransitionBuilder` `(context, animation, direction, distance, child)` |
+| `EcTransition.compose(transitions)` | Nest multiple transitions (index `0` outermost; skips `isNone` entries) |
+
+### Slide, Scale & Opacity (4)
+
+| Factory | Key Parameters | Effect |
+| --- | --- | --- |
+| `EcTransition.slide(...)` | `translateFactor = 1.0`, `fadeStrength = 0.0` | Directional offset fast path (no `TransformLayer` unless fading) |
+| `EcTransition.float(...)` | `scale = 0.9`, `alignment`, `translateFactor`, `fadeStrength = 0.0` | Edge-anchored or centered (`Alignment.center`) scale with optional translation & fade |
+| `EcTransition.fade(...)` | `minOpacity = 0.0` | Linear opacity interpolation (`alpha == 255` fast path) |
+| `EcTransition.stretch(...)` | `minScale = 0.0`, `alignment`, `translateFactor`, `fadeStrength = 0.0` | Single-axis scale along `direction`'s primary axis |
+
+### 3D & 2D Spatial (2)
+
+| Factory | Key Parameters | Effect |
+| --- | --- | --- |
+| `EcTransition.perspective(...)` | `scale`, `angle = 15.0`, `perspective = 0.001`, `alignment`, `oppositeEdge`, `rotationAxis`, `hideBack`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 3D perspective rotation supporting door hinge, cube seam (`oppositeEdge`), pitch/tilt (`rotationAxis`), and 180° card flip (`hideBack`) |
+| `EcTransition.rotate(...)` | `scale = 1.0`, `angle = 4.5`, `alignment`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D Z-axis rotation with automatic `FilterQuality.low` smoothing while rotating |
+
+### Clip & Reveal (4)
+
+| Factory | Key Parameters | Effect |
+| --- | --- | --- |
+| `EcTransition.wipe(...)` | `parallaxFactor = 0.0`, `fadeStrength = 0.0` | Edge-to-edge `ClipRect` reveal with optional inner parallax offset |
+| `EcTransition.circularReveal(...)` | `alignment`, `minRadius = 0.0`, `fadeStrength = 0.0` | Expanding circular `ClipPath` with cached `Path` and fast squared-distance hit-testing |
+| `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `crossAxisScale = 0.4`, `alignment`, `fadeStrength = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
+| `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0` | Center-out split `ClipRect` reveal along `axis` (defaults to `direction`'s axis) |
+
+### Optical & Kinetic (3)
+
+| Factory | Key Parameters | Effect |
+| --- | --- | --- |
+| `EcTransition.blur(...)` | `sigma = 12.0`, `scale = 1.0`, `translateFactor`, `fadeStrength = 1.0`, `tileMode = decal` | Child Gaussian focus blur (`ui.ImageFilter.blur`, **not** `BackdropFilter`), removed at rest |
+| `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | Velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
+| `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
+
+### Pure-`widgets` Shell Components & Route (3)
+
+| Component | Role |
+| --- | --- |
+| `EcAnimatedTransition` | Implicit `visible: bool` show/hide wrapper for any `EcTransition` (supports `animateOnInit`, `maintainState`, `reverseDuration`, `reverseCurve`, `onEnd`) |
+| `EcTransitionCrossFade` | Single-controller dual-side switcher (`a + b == 1.0`) for 3D flip cards, cube cards, and distinct enter/exit transitions |
+| `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition` |
+
+Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`).
+
+---
 
 ## Installation
 
-### From Git
+### From pub.dev (Recommended)
+
+```bash
+flutter pub add flutter_ec_transition
+```
+
+Or add it to your `pubspec.yaml`:
+
+```yaml
+dependencies:
+  flutter_ec_transition: ^0.1.1
+```
+
+### From Git (Fallback)
 
 ```yaml
 dependencies:
@@ -39,6 +108,8 @@ Then import:
 import 'package:flutter_ec_transition/flutter_ec_transition.dart';
 ```
 
+---
+
 ## Quick Usage
 
 ### 1. Conditional show / hide (`EcAnimatedTransition`)
@@ -47,13 +118,16 @@ import 'package:flutter_ec_transition/flutter_ec_transition.dart';
 EcAnimatedTransition(
   visible: isOpen,
   transition: const EcTransition.wipe(parallaxFactor: 0.35),
+  direction: .left,
+  maintainState: false, // Unmounts after dismissal
   child: const MyPanel(),
 )
 ```
 
-### 2. 3D Flip Card (`EcTransitionCrossFade`)
+### 2. Dual-side 3D flip & cube cards (`EcTransitionCrossFade`)
 
 ```dart
+// 3D Card Flip
 EcTransitionCrossFade(
   showSecond: isFlipped,
   firstTransition: const EcTransition.perspective(
@@ -65,9 +139,18 @@ EcTransitionCrossFade(
   firstChild: const FrontCard(),
   secondChild: const BackCard(),
 )
+
+// Distinct enter/exit transitions
+EcTransitionCrossFade(
+  showSecond: showDetail,
+  firstTransition: const EcTransition.blur(sigma: 10.0),
+  secondTransition: const EcTransition.circularReveal(alignment: Alignment.center),
+  firstChild: const SummaryCard(),
+  secondChild: const DetailCard(),
+)
 ```
 
-### 3. Page route (`EcTransitionPageRoute`)
+### 3. Page route with parallax retreat (`EcTransitionPageRoute`)
 
 ```dart
 Navigator.of(context).push(
@@ -79,26 +162,59 @@ Navigator.of(context).push(
 );
 ```
 
-### 4. Direct integration with an existing `Animation<double>`
+### 4. Signature recipes & `distance` semantics
 
 ```dart
+// Centered zoom
+const EcTransition.float(scale: 0.85, alignment: Alignment.center, fadeStrength: 1.0);
+
+// 3D Cube face (hinged on opposite edge so adjacent faces stay glued)
+const EcTransition.perspective(angle: -90.0, perspective: 0.0012, oppositeEdge: true);
+
+// Surface-rise tilt on all 4 directions
+const EcTransition.perspective(
+  angle: 24.0,
+  scale: 0.94,
+  rotationAxis: .horizontal,
+  alignment: Alignment.bottomCenter,
+  translateFactor: 0.25,
+  fadeStrength: 1.0,
+);
+
+// Composed pipeline (index 0 wraps outermost)
 const EcTransition.compose([
   EcTransition.blur(sigma: 8.0, fadeStrength: 0.0),
   EcTransition.float(scale: 0.92, alignment: Alignment.center, fadeStrength: 1.0),
-]).build(
-  context: context,
-  animation: animation,
-  direction: .left,
-  distance: drawerWidth, // optional fixed pixel distance
-  child: child,
-)
+]);
 ```
+
+* When `distance` is `null`, translation scales relative to the child's own width or height.
+* When `distance` is provided (e.g., a drawer's measured width in pixels), translation shifts by `remaining * distance * translateFactor`.
+* Pair `ReverseAnimation(animation)` with a negative `distance` to smoothly shift a main surface away from rest (`0.0`).
+* Effects with optional translation (`float`, `stretch`, `blur`) default `translateFactor` to `1.0` when `distance != null` and `0.0` when `distance == null`.
+
+---
+
+## Running the Interactive Demo Locally
+
+The full 6-platform interactive gallery lives in `demo/` (Android, iOS, macOS, Windows, Linux, and Web):
+
+```bash
+cd demo
+flutter pub get
+flutter run          # or specify a target: -d chrome, -d linux, -d macos, -d windows
+```
+
+For a minimal `pub.dev` usage snippet, see [`example/lib/main.dart`](example/lib/main.dart).
+
+---
 
 ## Contributing
 
 - **Direct commits to `main` are blocked** by branch protection rules.
 - Base all feature branches and Pull Requests on **`dev`**.
-- See [CONTRIBUTING.md](CONTRIBUTING.md) and [EcTransition Design](doc/ec_transition_design.md) for architecture details and verification commands.
+- All new or refactored effects **must follow the [EcTransition Design Guide](doc/ec_transition_design_guide.md)** ([繁體中文](doc/ec_transition_design_guide.zh-Hant.md)).
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and pre-PR verification commands.
 
 ## License
 

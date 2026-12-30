@@ -26,7 +26,7 @@
 
 ## 文件與素材
 
-- [ ] **在 `README.md` 加入少量輕量動圖（GIF / 動態 WebP）**：挑選最具代表性的幾個轉場效果（其中必須包含 `EcTransition.shatter` 碎片飛散效果），透過 GitHub raw URL 嵌入 `README.md`（並留意檔案體積與 `.pubignore` / pub.dev 套件大小）。
+- [x] **在 `README.md` 加入少量輕量動圖（GIF / 動態 WebP）**：已產生 4 張動態 WebP 預覽（`shatter_square.webp`、`shatter_triangle.webp`、`dual_3d_cube.webp`、`dual_shatter_circle.webp`）置於 `doc/media/` 並於 `.pubignore` 排除（pub.dev 零體積增加），透過 GitHub raw URL 嵌入 `README.md`。
 
 ## 長期優化（待多版本實戰評估）
 

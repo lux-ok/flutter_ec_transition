@@ -4,9 +4,25 @@
 [![CI](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml/badge.svg)](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lux-ok/flutter_ec_transition/blob/main/LICENSE)
 
-High-performance, zero-rebuild declarative widget transitions, dual-side cross-fade/flip switchers, and page routes for Flutter — 17 orthogonal `const` transition constructors powered by specialized `RenderProxyBox` engines with **zero third-party dependencies** (pure `widgets` layer).
+Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven transitions for Flutter — **zero third-party dependencies** (pure `widgets` layer).
+
+### What You Can Build
+
+- **Animated panels & banners**: Show or hide any widget with `EcAnimatedTransition` (optional `State` preservation when hidden).
+- **Dual-side flip, cube & mixed cards**: Frame-locked (`a + b == 1.0`) 3D flips, 3D cubes, or any custom exit/enter pair with `EcTransitionCrossFade`.
+- **Page routes & `go_router` navigation**: Drop-in `EcTransitionPageRoute<T>` and `EcTransitionPage<T>` with optional secondary parallax/cube transitions.
+- **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AxisDirection, double? distance)` for seamless drag scrubbing.
+- **17 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), plus `compose` and `custom`.
 
 ### Live Interactive Demo → [lux-ok.github.io/flutter_ec_transition](https://lux-ok.github.io/flutter_ec_transition/)
+
+| Shatter · Square | Shatter · Triangle |
+| :---: | :---: |
+| ![Shatter Square](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_square.webp) | ![Shatter Triangle](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_triangle.webp) |
+
+| Dual-Side 3D Cube | Mix & Match: Shard → Circle |
+| :---: | :---: |
+| ![Dual-Side 3D Cube](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_3d_cube.webp) | ![Shard Shatter to Circular Reveal](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_shatter_circle.webp) |
 
 | Playground | Dual-Side Card | Widgets & Route |
 | :---: | :---: | :---: |

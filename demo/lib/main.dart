@@ -1470,6 +1470,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
   _TransitionPreset _preset = .wipe;
   AxisDirection _routeDirection = .right;
   _RouteSecondaryMode _secondaryMode = .auto;
+  double _durationMs = 1000.0;
 
   EcTransition _selectedTransition() => switch (_preset) {
     .wipe => const EcTransition.wipe(parallaxFactor: 0.35, clipOverflow: 24.0),
@@ -1591,7 +1592,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
         transition: primary,
         secondaryTransition: secondary,
         direction: _routeDirection,
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: Duration(milliseconds: _durationMs.round()),
         builder: (routeContext) => Scaffold(
           appBar: AppBar(title: Text(preset.label)),
           body: Center(
@@ -1656,7 +1657,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                   maintainState: _maintainState,
                   direction: _direction,
                   transition: _selectedTransition(),
-                  duration: const Duration(milliseconds: 400),
+                  duration: Duration(milliseconds: _durationMs.round()),
                   child: const _StatefulDemoBadge(),
                 ),
               ),
@@ -1701,6 +1702,14 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                 ),
                 value: _maintainState,
                 onChanged: (v) => setState(() => _maintainState = v),
+              ),
+              _LabeledSlider(
+                label: 'Duration (ms) — Widget & Route',
+                value: _durationMs,
+                min: 200,
+                max: 2000,
+                divisions: 18,
+                onChanged: (v) => setState(() => _durationMs = v),
               ),
               const Divider(),
               Text(

@@ -1,0 +1,42 @@
+flutter_ec_transition 架構邊界建議筆記
+========================================
+
+總結
+----
+目前 flutter_ec_transition 的核心抽象邊界是正確的，不需要為了 Jaspr 大改或強拆純 Dart 核心。
+「效果規格 (EcTransition)」與「動畫驅動 / 狀態生命週期 (Animation<double>、EcAnimatedTransition、EcDrawer 等)」已經切得很乾淨，這個分層可以直接沿用到未來的 ec_transition_jaspr。
+
+以下整理三個值得留意的邊界細節，供之後維護與設計 Jaspr 版本時參考：
+
+1. 規格 (Data) 與渲染 (build) 合在同一個類別
+--------------------------------------------
+- 現況：EcTransition 同時是 const 設定物件，也自帶 Widget build(...) 方法。
+- 評價：在 Flutter 套件裡這是優點，呼叫端最直覺、零樣板碼（類似 Flutter 內建的 Decoration）。
+- 建議：Flutter 版維持現狀即可。因為過渡參數本身很輕，沒必要像 ec_sim_dart 那樣硬拆純 Dart 共用庫；Jaspr 版直接獨立實作對齊的 EcTransition（對外回傳 Component，內部計算 CSS Styles）。
+
+2. 實例 .build(...) 與 static buildXxx(...) 雙軌並存
+----------------------------------------------------
+- 現況：EcTransition 除了 const factory 實例 API，還提供一整組 static Widget buildSlide / buildFloat 等靜態方法。
+- 注意點：
+  (1) API 面積放大一倍，維護成本增加。
+  (2) 兩者有個細微行為差異：實例 .build(context: ...) 會依 Directionality 解析 RTL 的 AlignmentDirectional；static buildXxx 不收 context，固定走 LTR。
+- 建議：
+  - Flutter 版為了向後相容可先保留（未來若有大版本重整再考慮精簡或統一）。
+  - 之後做 ec_transition_jaspr 時，不要複製 static buildXxx 這組靜態方法，只保留「EcTransition 實例 + Component（EcAnimatedTransition / EcTransitionCrossFade）」單一入口會更乾淨。
+
+3. 平台專屬型別與路由層邊界
+---------------------------
+- 現況：部分 preset 使用了 Flutter 原生型別（AlignmentGeometry、Axis、ui.TileMode、Color），套件內也包含 EcTransitionPage / EcTransitionPageRoute，且 shatter 依賴 PictureRecorder + drawVertices。
+- 建議：
+  - Flutter 版維持這些原生型別與路由整合，對 Flutter 使用者最道地。
+  - Jaspr 版（ec_transition_jaspr）只搬第 1 層（EcTransition 效果）與第 2 層（EcAnimatedTransition / EcTransitionCrossFade），並支援 visible 與 progress (0.0~1.0) 兩種驅動方式以配合 EcDrawer 拖曳。
+  - shatter 與 Page/PageRoute 列為 Flutter 限定；其餘參數改用 Jaspr / Web 原生型別即可。
+
+補充：把 Flutter 相關部分抽成 extension 能不能解決跨框架共用？
+--------------------------------------------------------------
+- 單看語法「可以」：把 build() 移出 EcTransition，改成 `extension EcTransitionFlutter on EcTransition`（搭配 sealed class 的 switch 窮舉檢查），語法上很漂亮。
+- 但實務上「不能靠這招就變純 Dart 共用」，原因有三：
+  (1) 建構子參數本身還綁著 Flutter 型別（AlignmentGeometry、Axis、ui.TileMode、Color），不換掉就無法脫離 package:flutter；全換成自訂純 Dart 型別又會讓 Flutter 端每次使用都要多一層轉換，體驗變差。
+  (2) EcTransition.custom(...) 的 builder callback 綁定 BuildContext / Animation / Widget，與 Jaspr 的 Component / progress 不相容。
+  (3) 抽離 build() 後，純 Dart 端只剩下 18 個存數值的輕量 data class，共用收益極低，卻多了跨套件維護成本。
+- 結論：不建議為了跨框架而把 Flutter 版硬拆成純 Dart + extension；維持 Flutter 版獨立、未來做對稱 API 的 ec_transition_jaspr 還是最省心且體驗最好的做法。

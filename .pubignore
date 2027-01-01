@@ -1,5 +1,6 @@
 # Internal planning notes, README-only animated media & standalone demo app excluded from pub.dev archive
 doc/todo.md
+doc/recommend.txt
 /doc/media/
 /demo/
 .directory

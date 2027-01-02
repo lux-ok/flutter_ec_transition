@@ -47,12 +47,12 @@ final class _EcShatterTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     shape: shape,
     tileSize: tileSize,
     scatter: scatter,
@@ -72,7 +72,7 @@ final class _EcShatterTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required EcShatterShape shape,
     required double tileSize,
     required double scatter,
@@ -90,7 +90,7 @@ final class _EcShatterTransition extends EcTransition {
     required Widget child,
   }) => _EcShatterTransitionWidget(
     animation: animation,
-    direction: direction,
+    origin: resolvedOrigin,
     shape: shape,
     tileSize: tileSize,
     scatter: scatter,

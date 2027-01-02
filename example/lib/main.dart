@@ -31,13 +31,13 @@ class _ExamplePageState extends State<_ExamplePage> {
         mainAxisSize: .min,
         spacing: 24,
         children: [
-          EcAnimatedTransition(
+          EcTransitionAnimated(
             visible: _visible,
             transition: const EcTransition.wipe(parallaxFactor: 0.35),
             child: const Card(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                child: Text('EcAnimatedTransition'),
+                child: Text('EcTransitionAnimated'),
               ),
             ),
           ),
@@ -54,7 +54,7 @@ class _ExamplePageState extends State<_ExamplePage> {
                 showSecond: _flipped,
                 firstTransition: const EcTransition.perspective(
                   angle: 180.0,
-                  alignment: Alignment.center,
+                  anchor: Alignment.center,
                   translateFactor: 0.0,
                   hideBack: true,
                 ),

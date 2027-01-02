@@ -6,12 +6,12 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
 
-    expect(find.text('EcAnimatedTransition'), findsOneWidget);
+    expect(find.text('EcTransitionAnimated'), findsOneWidget);
     expect(find.text('Front (tap to flip)'), findsOneWidget);
 
     await tester.tap(find.text('Hide Banner'));
     await tester.pumpAndSettle();
-    expect(find.text('EcAnimatedTransition'), findsNothing);
+    expect(find.text('EcTransitionAnimated'), findsNothing);
 
     await tester.tap(find.text('Front (tap to flip)'));
     await tester.pumpAndSettle();

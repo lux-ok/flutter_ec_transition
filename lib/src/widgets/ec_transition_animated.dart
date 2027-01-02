@@ -1,4 +1,4 @@
-// ec_animated_transition.dart
+// ec_transition_animated.dart
 
 import 'package:flutter/widgets.dart';
 
@@ -9,7 +9,7 @@ import '../ec_transition.dart';
 /// Mirrors the ergonomics of [AnimatedOpacity], while driving [transition]
 /// directly from an internal [CurvedAnimation] so built-in transitions incur
 /// zero per-frame `setState` or child widget rebuilds.
-class const EcAnimatedTransition({
+class const EcTransitionAnimated({
   super.key,
 
   /// Whether [child] should be visible (`animation.value == 1.0`).
@@ -18,8 +18,8 @@ class const EcAnimatedTransition({
   /// Transition applied to [child]. Defaults to [EcTransition.slide].
   final EcTransition transition = const EcTransition.slide(),
 
-  /// Directional axis passed to [transition]. Defaults to [AxisDirection.left].
-  final AxisDirection direction = .left,
+  /// 2D origin passed to [transition]. Defaults to [Alignment.centerLeft].
+  final AlignmentGeometry origin = Alignment.centerLeft,
 
   /// Optional fixed pixel distance passed to [transition].
   final double? distance,
@@ -52,10 +52,10 @@ class const EcAnimatedTransition({
   required final Widget child,
 }) extends StatefulWidget {
   @override
-  State<EcAnimatedTransition> createState() => _EcAnimatedTransitionState();
+  State<EcTransitionAnimated> createState() => _EcTransitionAnimatedState();
 }
 
-final class _EcAnimatedTransitionState extends State<EcAnimatedTransition>
+final class _EcTransitionAnimatedState extends State<EcTransitionAnimated>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curvedAnimation;
@@ -83,7 +83,7 @@ final class _EcAnimatedTransitionState extends State<EcAnimatedTransition>
   }
 
   @override
-  void didUpdateWidget(covariant EcAnimatedTransition oldWidget) {
+  void didUpdateWidget(covariant EcTransitionAnimated oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller
       ..duration = widget.duration
@@ -134,7 +134,7 @@ final class _EcAnimatedTransitionState extends State<EcAnimatedTransition>
     final animated = widget.transition.build(
       context: context,
       animation: _curvedAnimation,
-      direction: widget.direction,
+      origin: widget.origin,
       distance: widget.distance,
       child: IgnorePointer(ignoring: !widget.visible, child: widget.child),
     );

@@ -21,7 +21,7 @@ ec_transition_flutter 演進建議與正交設計路線圖
 現有 17 個正交原語透過「方向 × 連續參數 × 曲線 × `compose`」，實際已覆蓋
 常見轉場庫約 80%–85% 的視覺效果，並同時擁有難以取代的工程優勢：
 1. 統一抽象：同一套 `const EcTransition` 規格同時驅動 1:1 手勢拖曳
-   （例如 ec_layout_flutter）、`EcAnimatedTransition`、`EcTransitionCrossFade`、
+   （例如 ec_layout_flutter）、`EcTransitionAnimated`、`EcTransitionCrossFade`、
    `EcTransitionSwitcher`、`EcTransitionPageRoute` 與 `EcTransitionPage`。
 2. 零重建與靜止零開銷：Flutter 端直寫 `RenderProxyBox`，動畫期間零逐幀
    widget rebuild；靜止期（`value == 1.0`）清除所有 `LayerHandle` 並短路
@@ -30,8 +30,9 @@ ec_transition_flutter 演進建議與正交設計路線圖
 3. 依賴極純淨：Flutter 核心僅依賴純 `widgets` 層（零第三方依賴、不綁
    Material 或 `go_router`）；Jaspr 核心亦零 `jaspr_router` / Tailwind 依賴，
    且 SSR 安全。
-4. 跨端對稱：Flutter 與 Jaspr 共享相同的概念模型、參數語義與高階殼名稱，
-   大幅降低跨專案心智負擔。
+4. 跨端對稱：Flutter 與 Jaspr 共享相同的概念模型、`origin`（2D 起點，涵蓋
+   四邊／中心／四角／任意座標）與 `anchor`（支點覆寫）參數語義，以及一致的
+   `EcTransition*` 高階殼名稱，大幅降低跨專案心智負擔。
 
 二、Flutter 優先實作路線圖（依優先順序）
 ----------------------------------------
@@ -40,10 +41,18 @@ ec_transition_flutter 演進建議與正交設計路線圖
 `doc/ec_transition_design_guide.zh-Hant.md`（零逐幀 rebuild、靜止零合成、
 過衝安全、無 `GlobalKey` 保留 `State`、完整測試）。
 
+[已完成] 2D `origin` + `anchor` 架構與類前綴統一
+- 以 `origin`（Flutter `AlignmentGeometry`，支援物理 `Alignment` 與 RTL
+  `AlignmentDirectional`；Jaspr `EcTransitionAlignment`）取代受限於四邊的
+  `AxisDirection` / `EcTransitionDirection`，支援中心、四角與任意 2D 向量。
+- 個別效果的支點覆寫參數統一改名為 `anchor`（保留容器層 `alignment` 語義），
+  反轉旗標統一為 `oppositeOrigin` / `oppositeSecondaryOrigin`。
+- 統一殼組件前綴：`EcAnimatedTransition` → `EcTransitionAnimated`。
+
 [P0] 無障礙減弱動態（Reduced Motion）
 - 目的：提升生產環境與專業度，補足與現代 UI / Web 動畫套件的關鍵差距。
 - Flutter 實作方向：
-  - 在高階殼組件（`EcAnimatedTransition`、`EcTransitionCrossFade`、
+  - 在高階殼組件（`EcTransitionAnimated`、`EcTransitionCrossFade`、
     `EcTransitionSwitcher`、`EcTransitionPageRoute`、`EcTransitionPage`）
     提供可選開關（例如預設跟隨 `MediaQuery.maybeDisableAnimationsOf(context)`），
     開啟減弱動態時自動改用無位移／短暫淡入或直接切換至目標狀態。
@@ -124,9 +133,9 @@ ec_transition_flutter 演進建議與正交設計路線圖
 1. 在開頭價值主張與「Available Transitions」區塊點出對比：
    - 避免只寫「17 個／16 個效果」，否則讀者容易單看數字誤以為效果比「號稱
      180+ 套」的列舉型套件少。
-   - 建議直接用一句話破題：**以少數正交原語 × 4 方向 × 連續參數 × 曲線 ×
-     `compose`（與未來的 `interval`），可組合出數百種以上的轉場效果**，而且
-     API 精簡、零重複心智負擔。
+   - 建議直接用一句話破題：**以少數正交原語 × 2D `origin`（四邊／中心／四角
+     ／任意座標）× 連續參數 × 曲線 × `compose`（與未來的 `interval`），可組合
+     出數百種以上的轉場效果**，而且 API 精簡、零重複心智負擔。
 2. 放上具體的「一原語抵多預設」小對照表或簡短範例：
    - 例如用 1 行註解展示 `EcTransition.blur` 如何同時涵蓋 blurFadeIn /
      blurSlide / blurScale，`EcTransition.perspective` 如何同時涵蓋門軸、3D

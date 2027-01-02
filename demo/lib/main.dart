@@ -150,12 +150,88 @@ const _curveOptions = <_CurveOption>[
   _CurveOption('easeOutBack', Curves.easeOutBack),
 ];
 
-String _directionLabel(AxisDirection direction) => switch (direction) {
-  .left => 'left',
-  .right => 'right',
-  .up => 'up',
-  .down => 'down',
-};
+class _OriginOption {
+  const _OriginOption(this.name, this.glyph, this.alignment);
+  final String name;
+  final String glyph;
+  final Alignment alignment;
+}
+
+const _originOptions = <_OriginOption>[
+  _OriginOption('topLeft', '↖', Alignment.topLeft),
+  _OriginOption('topCenter', '↑', Alignment.topCenter),
+  _OriginOption('topRight', '↗', Alignment.topRight),
+  _OriginOption('centerLeft', '←', Alignment.centerLeft),
+  _OriginOption('center', '•', Alignment.center),
+  _OriginOption('centerRight', '→', Alignment.centerRight),
+  _OriginOption('bottomLeft', '↙', Alignment.bottomLeft),
+  _OriginOption('bottomCenter', '↓', Alignment.bottomCenter),
+  _OriginOption('bottomRight', '↘', Alignment.bottomRight),
+];
+
+String _originLabel(AlignmentGeometry origin) {
+  for (final opt in _originOptions) {
+    if (opt.alignment == origin) return opt.name;
+  }
+  return origin.toString();
+}
+
+class _OriginPicker extends StatelessWidget {
+  const _OriginPicker({required this.selected, required this.onChanged});
+
+  final AlignmentGeometry selected;
+  final ValueChanged<Alignment> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (var row = 0; row < 3; row++)
+          Row(
+            mainAxisSize: .min,
+            spacing: 6,
+            children: [
+              for (var col = 0; col < 3; col++)
+                Builder(
+                  builder: (context) {
+                    final opt = _originOptions[row * 3 + col];
+                    final isSelected = selected == opt.alignment;
+                    return Tooltip(
+                      message: 'Alignment.${opt.name}',
+                      child: SizedBox(
+                        width: 44,
+                        height: 36,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: isSelected
+                                ? scheme.primaryContainer
+                                : null,
+                            foregroundColor: isSelected
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
+                            side: BorderSide(
+                              color: isSelected
+                                  ? scheme.primary
+                                  : scheme.outlineVariant,
+                            ),
+                          ),
+                          onPressed: () => onChanged(opt.alignment),
+                          child: Text(opt.glyph),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
 
 String _fmt(double value) => value.toStringAsFixed(2);
 
@@ -396,7 +472,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   CurvedAnimation? _curved;
 
   _TransitionPreset _preset = .slide;
-  AxisDirection _direction = .left;
+  AlignmentGeometry _origin = Alignment.centerLeft;
   int _curveIndex = 0;
   double _durationMs = 1000;
   bool _looping = false;
@@ -585,7 +661,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
     ),
     .zoom => EcTransition.float(
       scale: _scale,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       fadeStrength: _fadeStrength,
     ),
     .fade => const EcTransition.fade(),
@@ -601,13 +677,13 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
     .cube => EcTransition.perspective(
       angle: _angle,
       perspective: 0.0012,
-      oppositeEdge: true,
+      oppositeOrigin: true,
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
     ),
     .flip => EcTransition.perspective(
       angle: _angle,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       translateFactor: 0.0,
       hideBack: true,
       fadeStrength: _fadeStrength,
@@ -616,7 +692,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       angle: _angle,
       scale: _scale,
       rotationAxis: .horizontal,
-      alignment: Alignment.bottomCenter,
+      anchor: Alignment.bottomCenter,
       translateFactor: _translateFactor,
       fadeStrength: _fadeStrength,
     ),
@@ -711,7 +787,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       EcTransition.blur(sigma: _sigma, fadeStrength: 0.0),
       EcTransition.float(
         scale: _scale,
-        alignment: Alignment.center,
+        anchor: Alignment.center,
         fadeStrength: _fadeStrength,
       ),
     ]),
@@ -723,18 +799,18 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
     .float =>
       'const EcTransition.float(\n  scale: ${_fmt(_scale)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .zoom =>
-      'const EcTransition.float(\n  scale: ${_fmt(_scale)},\n  alignment: Alignment.center,\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.float(\n  scale: ${_fmt(_scale)},\n  anchor: Alignment.center,\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .fade => 'const EcTransition.fade()',
     .stretch =>
       'const EcTransition.stretch(\n  minScale: ${_fmt(_scale.clamp(0.0, 1.0))},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .perspective =>
       'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .cube =>
-      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  perspective: 0.0012,\n  oppositeEdge: true,\n  translateFactor: ${_fmt(_translateFactor)},\n)',
+      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  perspective: 0.0012,\n  oppositeOrigin: true,\n  translateFactor: ${_fmt(_translateFactor)},\n)',
     .flip =>
-      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  alignment: Alignment.center,\n  translateFactor: 0.0,\n  hideBack: true,\n)',
+      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  anchor: Alignment.center,\n  translateFactor: 0.0,\n  hideBack: true,\n)',
     .tilt =>
-      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  scale: ${_fmt(_scale)},\n  rotationAxis: .horizontal,\n  alignment: Alignment.bottomCenter,\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
+      'const EcTransition.perspective(\n  angle: ${_fmt(_angle)},\n  scale: ${_fmt(_scale)},\n  rotationAxis: .horizontal,\n  anchor: Alignment.bottomCenter,\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .rotate =>
       'const EcTransition.rotate(\n  scale: ${_fmt(_scale)},\n  angle: ${_fmt(_angle)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .wipe || .parallax =>
@@ -758,7 +834,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
         _ => 'shard',
       }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},${_shatterScrim ? '\n  scrimColor: colorScheme.onSurface.withValues(alpha: 0.18),' : ''}\n)',
     .composeBlurZoom =>
-      'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    alignment: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
+      'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    anchor: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
   };
 
   List<Widget> _parameterSliders() {
@@ -1011,7 +1087,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           child: transition.build(
             context: context,
             animation: _curved!,
-            direction: _direction,
+            origin: _origin,
             child: const _PreviewCard(
               title: 'EcTransition',
               subtitle: 'Zero per-frame widget rebuilds',
@@ -1077,15 +1153,11 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
             ),
         ],
       ),
-      Text('Direction', style: Theme.of(context).textTheme.titleSmall),
-      SegmentedButton<AxisDirection>(
-        segments: [
-          for (final dir in AxisDirection.values)
-            ButtonSegment(value: dir, label: Text(_directionLabel(dir))),
-        ],
-        selected: {_direction},
-        onSelectionChanged: (selection) {
-          setState(() => _direction = selection.first);
+      Text('Origin', style: Theme.of(context).textTheme.titleSmall),
+      _OriginPicker(
+        selected: _origin,
+        onChanged: (next) {
+          setState(() => _origin = next);
           _playForward();
         },
       ),
@@ -1159,7 +1231,7 @@ enum _CrossFadePreset {
     '3D Flip',
     EcTransition.perspective(
       angle: 180.0,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       translateFactor: 0.0,
       hideBack: true,
     ),
@@ -1171,7 +1243,7 @@ enum _CrossFadePreset {
     EcTransition.perspective(
       angle: -90.0,
       perspective: 0.0012,
-      oppositeEdge: true,
+      oppositeOrigin: true,
     ),
     null,
     true,
@@ -1185,10 +1257,7 @@ enum _CrossFadePreset {
   blurToCircle(
     'Blur → Circle',
     EcTransition.blur(sigma: 10.0),
-    EcTransition.circularReveal(
-      alignment: Alignment.center,
-      clipOverflow: 32.0,
-    ),
+    EcTransition.circularReveal(anchor: Alignment.center, clipOverflow: 32.0),
     true,
   ),
   shatterToFloat(
@@ -1196,7 +1265,7 @@ enum _CrossFadePreset {
     EcTransition.shatter(shape: .triangle, tileSize: 32.0),
     EcTransition.float(
       scale: 0.88,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       fadeStrength: 1.0,
     ),
     true,
@@ -1207,13 +1276,13 @@ enum _CrossFadePreset {
     this.label,
     this.first,
     this.second,
-    this.oppositeDirection,
+    this.oppositeOrigin,
   );
 
   final String label;
   final EcTransition first;
   final EcTransition? second;
-  final bool oppositeDirection;
+  final bool oppositeOrigin;
 }
 
 enum _CustomSideEffect {
@@ -1223,7 +1292,7 @@ enum _CustomSideEffect {
     'Zoom',
     EcTransition.float(
       scale: 0.85,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       fadeStrength: 1.0,
     ),
   ),
@@ -1231,7 +1300,7 @@ enum _CustomSideEffect {
     '3D Flip',
     EcTransition.perspective(
       angle: 180.0,
-      alignment: Alignment.center,
+      anchor: Alignment.center,
       translateFactor: 0.0,
       hideBack: true,
     ),
@@ -1239,10 +1308,7 @@ enum _CustomSideEffect {
   wipe('Wipe', EcTransition.wipe(parallaxFactor: 0.3, clipOverflow: 32.0)),
   circle(
     'Circle',
-    EcTransition.circularReveal(
-      alignment: Alignment.center,
-      clipOverflow: 32.0,
-    ),
+    EcTransition.circularReveal(anchor: Alignment.center, clipOverflow: 32.0),
   ),
   pill('Pill', EcTransition.pillReveal(endRadius: 20.0, clipOverflow: 32.0)),
   curtain('Curtain', EcTransition.curtain(clipOverflow: 32.0)),
@@ -1277,9 +1343,9 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
   bool _useCustom = false;
   _CustomSideEffect _customFirst = .shatterTriangle;
   _CustomSideEffect _customSecond = .circle;
-  AxisDirection _direction = .left;
+  AlignmentGeometry _origin = Alignment.centerLeft;
   bool _showSecond = false;
-  bool _oppositeDirection = true;
+  bool _oppositeOrigin = true;
   bool _showShadow = true;
   double _durationMs = 1000.0;
 
@@ -1315,8 +1381,8 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                         showSecond: _showSecond,
                         firstTransition: firstTransition,
                         secondTransition: secondTransition,
-                        direction: _direction,
-                        oppositeDirection: _oppositeDirection,
+                        origin: _origin,
+                        oppositeOrigin: _oppositeOrigin,
                         duration: Duration(milliseconds: _durationMs.round()),
                         firstChild: _PreviewCard(
                           width: 340,
@@ -1366,7 +1432,7 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                       onSelected: (_) => setState(() {
                         _useCustom = false;
                         _preset = preset;
-                        _oppositeDirection = preset.oppositeDirection;
+                        _oppositeOrigin = preset.oppositeOrigin;
                         _showShadow = preset != .cube;
                       }),
                     ),
@@ -1420,17 +1486,10 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                   ],
                 ),
               ],
-              Text('Direction', style: Theme.of(context).textTheme.titleSmall),
-              SegmentedButton<AxisDirection>(
-                segments: [
-                  for (final dir in AxisDirection.values)
-                    ButtonSegment(
-                      value: dir,
-                      label: Text(_directionLabel(dir)),
-                    ),
-                ],
-                selected: {_direction},
-                onSelectionChanged: (s) => setState(() => _direction = s.first),
+              Text('Origin', style: Theme.of(context).textTheme.titleSmall),
+              _OriginPicker(
+                selected: _origin,
+                onChanged: (next) => setState(() => _origin = next),
               ),
               _LabeledSlider(
                 label: 'Duration (ms)',
@@ -1441,12 +1500,12 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
                 onChanged: (v) => setState(() => _durationMs = v),
               ),
               SwitchListTile(
-                title: const Text('oppositeDirection'),
+                title: const Text('oppositeOrigin'),
                 subtitle: const Text(
-                  'Flip second child direction automatically',
+                  'Negate origin (-origin) for second child automatically',
                 ),
-                value: _oppositeDirection,
-                onChanged: (v) => setState(() => _oppositeDirection = v),
+                value: _oppositeOrigin,
+                onChanged: (v) => setState(() => _oppositeOrigin = v),
               ),
               SwitchListTile(
                 title: const Text('Show card shadow'),
@@ -1465,7 +1524,7 @@ class _DualSideCardTabState extends State<_DualSideCardTab> {
 }
 
 // =============================================================================
-// Tab 3: EcAnimatedTransition & EcTransitionPageRoute
+// Tab 3: EcTransitionAnimated & EcTransitionPageRoute
 // =============================================================================
 
 enum _RouteSecondaryMode {
@@ -1489,9 +1548,9 @@ class _WidgetsAndRouteTab extends StatefulWidget {
 class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
   bool _visible = true;
   bool _maintainState = true;
-  AxisDirection _direction = .left;
+  AlignmentGeometry _origin = Alignment.centerLeft;
   _TransitionPreset _preset = .wipe;
-  AxisDirection _routeDirection = .right;
+  AlignmentGeometry _routeOrigin = Alignment.centerRight;
   _RouteSecondaryMode _secondaryMode = .auto;
   double _durationMs = 1000.0;
 
@@ -1510,7 +1569,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       shape: .triangle,
       tileSize: 32.0,
     ),
-    _ => const EcTransition.float(alignment: Alignment.center),
+    _ => const EcTransition.float(anchor: Alignment.center),
   };
 
   EcTransition _transitionForPreset(
@@ -1525,7 +1584,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       .float => const EcTransition.float(scale: 0.9),
       .zoom => const EcTransition.float(
         scale: 0.85,
-        alignment: Alignment.center,
+        anchor: Alignment.center,
         fadeStrength: 1.0,
       ),
       .fade => const EcTransition.fade(),
@@ -1534,11 +1593,11 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       .cube => const EcTransition.perspective(
         angle: -90.0,
         perspective: 0.0012,
-        oppositeEdge: true,
+        oppositeOrigin: true,
       ),
       .flip => const EcTransition.perspective(
         angle: 180.0,
-        alignment: Alignment.center,
+        anchor: Alignment.center,
         translateFactor: 0.0,
         hideBack: true,
       ),
@@ -1546,7 +1605,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
         angle: 24.0,
         scale: 0.94,
         rotationAxis: .horizontal,
-        alignment: Alignment.bottomCenter,
+        anchor: Alignment.bottomCenter,
         translateFactor: 0.25,
         fadeStrength: 1.0,
       ),
@@ -1554,7 +1613,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       .wipe => const EcTransition.wipe(),
       .parallax => const EcTransition.wipe(parallaxFactor: 0.35),
       .circularReveal => const EcTransition.circularReveal(
-        alignment: Alignment.center,
+        anchor: Alignment.center,
       ),
       .pillReveal => const EcTransition.pillReveal(),
       .curtain => const EcTransition.curtain(),
@@ -1586,7 +1645,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
         EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
         EcTransition.float(
           scale: 0.9,
-          alignment: Alignment.center,
+          anchor: Alignment.center,
           fadeStrength: 1.0,
         ),
       ]),
@@ -1600,11 +1659,11 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
           .cube => const EcTransition.perspective(
             angle: -90.0,
             perspective: 0.0012,
-            oppositeEdge: true,
+            oppositeOrigin: true,
           ),
           .flip => const EcTransition.perspective(
             angle: 180.0,
-            alignment: Alignment.center,
+            anchor: Alignment.center,
             translateFactor: 0.0,
             hideBack: true,
           ),
@@ -1615,7 +1674,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
         .blur => const EcTransition.blur(sigma: 8.0, fadeStrength: 0.4),
         .float => const EcTransition.float(
           scale: 0.94,
-          alignment: Alignment.center,
+          anchor: Alignment.center,
           fadeStrength: 0.3,
         ),
       };
@@ -1633,7 +1692,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       EcTransitionPageRoute<void>(
         transition: primary,
         secondaryTransition: secondary,
-        direction: _routeDirection,
+        origin: _routeOrigin,
         transitionDuration: Duration(milliseconds: _durationMs.round()),
         barrierColor: isShatter
             ? scheme.scrim.withValues(
@@ -1654,7 +1713,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                     height: 210,
                     title: preset.label,
                     subtitle:
-                        'direction: ${_directionLabel(_routeDirection)} · secondary: ${_secondaryMode.label}',
+                        'origin: ${_originLabel(_routeOrigin)} · secondary: ${_secondaryMode.label}',
                     colors: const [Color(0xFF4F46E5), Color(0xFF06B6D4)],
                     icon: Icons.layers_rounded,
                   ),
@@ -1695,14 +1754,14 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
             spacing: 16,
             children: [
               Text(
-                'EcAnimatedTransition',
+                'EcTransitionAnimated',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               _StageBox(
-                child: EcAnimatedTransition(
+                child: EcTransitionAnimated(
                   visible: _visible,
                   maintainState: _maintainState,
-                  direction: _direction,
+                  origin: _origin,
                   transition: _selectedTransition(),
                   duration: Duration(milliseconds: _durationMs.round()),
                   child: const _StatefulDemoBadge(),
@@ -1731,16 +1790,9 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                     ),
                 ],
               ),
-              SegmentedButton<AxisDirection>(
-                segments: [
-                  for (final dir in AxisDirection.values)
-                    ButtonSegment(
-                      value: dir,
-                      label: Text(_directionLabel(dir)),
-                    ),
-                ],
-                selected: {_direction},
-                onSelectionChanged: (s) => setState(() => _direction = s.first),
+              _OriginPicker(
+                selected: _origin,
+                onChanged: (next) => setState(() => _origin = next),
               ),
               SwitchListTile(
                 title: const Text('maintainState'),
@@ -1763,18 +1815,10 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
                 'EcTransitionPageRoute / EcTransitionPage (All Effects)',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              Text('Direction', style: Theme.of(context).textTheme.titleSmall),
-              SegmentedButton<AxisDirection>(
-                segments: [
-                  for (final dir in AxisDirection.values)
-                    ButtonSegment(
-                      value: dir,
-                      label: Text(_directionLabel(dir)),
-                    ),
-                ],
-                selected: {_routeDirection},
-                onSelectionChanged: (s) =>
-                    setState(() => _routeDirection = s.first),
+              Text('Origin', style: Theme.of(context).textTheme.titleSmall),
+              _OriginPicker(
+                selected: _routeOrigin,
+                onChanged: (next) => setState(() => _routeOrigin = next),
               ),
               Text(
                 'Secondary transition',

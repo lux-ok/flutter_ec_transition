@@ -39,12 +39,12 @@ class const EcTransitionSwitcher({
   /// parallax motion.
   final EcTransition? secondaryTransition,
 
-  /// Directional axis for [transition]. Defaults to [AxisDirection.right].
-  final AxisDirection direction = .right,
+  /// 2D origin for [transition]. Defaults to [Alignment.centerRight].
+  final AlignmentGeometry origin = Alignment.centerRight,
 
-  /// When `true`, [secondaryTransition] uses `flipAxisDirection(direction)` so
-  /// paired transitions move in the same visual direction. Defaults to `true`.
-  final bool oppositeSecondaryDirection = true,
+  /// When `true`, [secondaryTransition] uses `-origin` so paired transitions
+  /// move in the same visual direction. Defaults to `true`.
+  final bool oppositeSecondaryOrigin = true,
 
   /// Optional fixed pixel distance passed to both transitions.
   final double? distance,
@@ -102,9 +102,9 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
 
   bool _activeReverse = false;
   late EcTransition _activeCurrentTransition;
-  late AxisDirection _activeCurrentDirection;
+  late AlignmentGeometry _activeCurrentOrigin;
   late EcTransition _activeOutgoingTransition;
-  late AxisDirection _activeOutgoingDirection;
+  late AlignmentGeometry _activeOutgoingOrigin;
   double? _activeDistance;
   bool _updating = false;
 
@@ -126,11 +126,11 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
     _currentChild = widget.child;
     _activeReverse = false;
     _activeCurrentTransition = widget.transition;
-    _activeCurrentDirection = widget.direction;
+    _activeCurrentOrigin = widget.origin;
     _activeOutgoingTransition = widget.secondaryTransition ?? widget.transition;
-    _activeOutgoingDirection = widget.oppositeSecondaryDirection
-        ? flipAxisDirection(widget.direction)
-        : widget.direction;
+    _activeOutgoingOrigin = widget.oppositeSecondaryOrigin
+        ? -widget.origin
+        : widget.origin;
     _activeDistance = widget.distance;
 
     _controller = AnimationController(
@@ -153,7 +153,7 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
       _currentChild = widget.child;
       if (_outgoingChild == null) {
         _activeCurrentTransition = widget.transition;
-        _activeCurrentDirection = widget.direction;
+        _activeCurrentOrigin = widget.origin;
         _activeDistance = widget.distance;
       }
       return;
@@ -166,19 +166,19 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
 
     _activeReverse = widget.reverse;
     final effectiveSecondary = widget.secondaryTransition ?? widget.transition;
-    final secondaryDirection = widget.oppositeSecondaryDirection
-        ? flipAxisDirection(widget.direction)
-        : widget.direction;
+    final secondaryOrigin = widget.oppositeSecondaryOrigin
+        ? -widget.origin
+        : widget.origin;
     if (_activeReverse) {
       _activeOutgoingTransition = widget.transition;
-      _activeOutgoingDirection = widget.direction;
+      _activeOutgoingOrigin = widget.origin;
       _activeCurrentTransition = effectiveSecondary;
-      _activeCurrentDirection = secondaryDirection;
+      _activeCurrentOrigin = secondaryOrigin;
     } else {
       _activeCurrentTransition = widget.transition;
-      _activeCurrentDirection = widget.direction;
+      _activeCurrentOrigin = widget.origin;
       _activeOutgoingTransition = effectiveSecondary;
-      _activeOutgoingDirection = secondaryDirection;
+      _activeOutgoingOrigin = secondaryOrigin;
     }
     _activeDistance = widget.distance;
 
@@ -229,14 +229,14 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
     required bool interactive,
     required Animation<double> animation,
     required EcTransition transition,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     required Widget child,
   }) => KeyedSubtree(
     key: key,
     child: transition.build(
       context: context,
       animation: animation,
-      direction: direction,
+      origin: origin,
       distance: _activeDistance,
       child: IgnorePointer(ignoring: !interactive, child: child),
     ),
@@ -250,7 +250,7 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
       interactive: true,
       animation: _incomingAnimation,
       transition: _activeCurrentTransition,
-      direction: _activeCurrentDirection,
+      origin: _activeCurrentOrigin,
       child: _currentChild,
     );
 
@@ -266,7 +266,7 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
             interactive: false,
             animation: _outgoingAnimation,
             transition: _activeOutgoingTransition,
-            direction: _activeOutgoingDirection,
+            origin: _activeOutgoingOrigin,
             child: outgoing,
           ),
         ] else ...[
@@ -276,7 +276,7 @@ final class _EcTransitionSwitcherState extends State<EcTransitionSwitcher>
             interactive: false,
             animation: _outgoingAnimation,
             transition: _activeOutgoingTransition,
-            direction: _activeOutgoingDirection,
+            origin: _activeOutgoingOrigin,
             child: outgoing,
           ),
           currentSlot,

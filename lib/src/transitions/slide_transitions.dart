@@ -18,12 +18,12 @@ final class _EcSlideTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     translateFactor: translateFactor,
     fadeStrength: fadeStrength,
     distance: distance,
@@ -32,36 +32,39 @@ final class _EcSlideTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double translateFactor,
     required double fadeStrength,
     double? distance,
     required Widget child,
-  }) => _EcMatrixTransitionWidget(
-    animation: animation,
-    compositingEvaluator: (value) {
-      final remaining = 1.0 - value;
-      final alpha = ui.Color.getAlphaFromOpacity(
-        _computeFadeOpacity(fadeStrength, remaining),
-      );
-      if (alpha == 0) return false;
-      return translateFactor != 0.0 || alpha < 255;
-    },
-    evaluator: (size, value) {
-      final remaining = 1.0 - value;
-      return _MatrixFrame(
-        offset: _computeTranslationOffset(
-          size,
-          direction,
-          remaining,
-          translateFactor,
-          distance,
-        ),
-        opacity: _computeFadeOpacity(fadeStrength, remaining),
-      );
-    },
-    child: child,
-  );
+  }) {
+    final hasMotion = _hasOriginMotion(resolvedOrigin);
+    return _EcMatrixTransitionWidget(
+      animation: animation,
+      compositingEvaluator: (value) {
+        final remaining = 1.0 - value;
+        final alpha = ui.Color.getAlphaFromOpacity(
+          _computeFadeOpacity(fadeStrength, remaining),
+        );
+        if (alpha == 0) return false;
+        return (translateFactor != 0.0 && hasMotion) || alpha < 255;
+      },
+      evaluator: (size, value) {
+        final remaining = 1.0 - value;
+        return _MatrixFrame(
+          offset: _computeTranslationOffset(
+            size,
+            resolvedOrigin,
+            remaining,
+            translateFactor,
+            distance,
+          ),
+          opacity: _computeFadeOpacity(fadeStrength, remaining),
+        );
+      },
+      child: child,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -77,7 +80,7 @@ final class _EcSlideTransition extends EcTransition {
 final class _EcFloatTransition extends EcTransition {
   const _EcFloatTransition({
     this.scale = 0.9,
-    this.alignment,
+    this.anchor,
     this.translateFactor,
     this.fadeStrength = 0.0,
   }) : assert(
@@ -86,7 +89,7 @@ final class _EcFloatTransition extends EcTransition {
        );
 
   final double scale;
-  final AlignmentGeometry? alignment;
+  final AlignmentGeometry? anchor;
   final double? translateFactor;
   final double fadeStrength;
 
@@ -94,29 +97,28 @@ final class _EcFloatTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
-  }) => _buildWidget(
-    animation: animation,
-    direction: direction,
-    scale: scale,
-    resolvedAlignment: _resolveAlignment(
-      alignment,
-      _edgeAlignment(direction),
-      context,
-    ),
-    translateFactor: translateFactor,
-    fadeStrength: fadeStrength,
-    distance: distance,
-    child: child,
-  );
+  }) {
+    final resolvedOrigin = _resolveOrigin(origin, context);
+    return _buildWidget(
+      animation: animation,
+      resolvedOrigin: resolvedOrigin,
+      scale: scale,
+      resolvedAnchor: _resolveAnchor(anchor, resolvedOrigin, context),
+      translateFactor: translateFactor,
+      fadeStrength: fadeStrength,
+      distance: distance,
+      child: child,
+    );
+  }
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double scale,
-    required Alignment resolvedAlignment,
+    required Alignment resolvedAnchor,
     double? translateFactor,
     required double fadeStrength,
     double? distance,
@@ -124,6 +126,7 @@ final class _EcFloatTransition extends EcTransition {
   }) {
     final effectiveTranslateFactor =
         translateFactor ?? (distance != null ? 1.0 : 0.0);
+    final hasMotion = _hasOriginMotion(resolvedOrigin);
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
@@ -135,7 +138,7 @@ final class _EcFloatTransition extends EcTransition {
         );
         if (alpha == 0) return false;
         return currentScale != 1.0 ||
-            effectiveTranslateFactor != 0.0 ||
+            (effectiveTranslateFactor != 0.0 && hasMotion) ||
             alpha < 255;
       },
       evaluator: (size, value) {
@@ -143,7 +146,7 @@ final class _EcFloatTransition extends EcTransition {
         final currentScale = 1.0 - (1.0 - scale) * remaining;
         final offset = _computeTranslationOffset(
           size,
-          direction,
+          resolvedOrigin,
           remaining,
           effectiveTranslateFactor,
           distance,
@@ -160,9 +163,9 @@ final class _EcFloatTransition extends EcTransition {
         final local = Matrix4.identity()
           ..scaleByDouble(currentScale, currentScale, 1.0, 1.0);
         return _MatrixFrame(
-          matrix: _applyAlignmentAndOffset(
+          matrix: _applyAnchorAndOffset(
             local,
-            resolvedAlignment,
+            resolvedAnchor,
             size,
             offset: offset,
           ),
@@ -178,13 +181,13 @@ final class _EcFloatTransition extends EcTransition {
       identical(this, other) ||
       other is _EcFloatTransition &&
           scale == other.scale &&
-          alignment == other.alignment &&
+          anchor == other.anchor &&
           translateFactor == other.translateFactor &&
           fadeStrength == other.fadeStrength;
 
   @override
   int get hashCode =>
-      Object.hash(runtimeType, scale, alignment, translateFactor, fadeStrength);
+      Object.hash(runtimeType, scale, anchor, translateFactor, fadeStrength);
 }
 
 final class _EcFadeTransition extends EcTransition {
@@ -200,7 +203,7 @@ final class _EcFadeTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) =>
@@ -228,7 +231,7 @@ final class _EcFadeTransition extends EcTransition {
 final class _EcStretchTransition extends EcTransition {
   const _EcStretchTransition({
     this.minScale = 0.0,
-    this.alignment,
+    this.anchor,
     this.translateFactor,
     this.fadeStrength = 0.0,
   }) : assert(minScale >= 0.0, 'minScale must be >= 0.0.'),
@@ -238,7 +241,7 @@ final class _EcStretchTransition extends EcTransition {
        );
 
   final double minScale;
-  final AlignmentGeometry? alignment;
+  final AlignmentGeometry? anchor;
   final double? translateFactor;
   final double fadeStrength;
 
@@ -246,35 +249,38 @@ final class _EcStretchTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
-  }) => _buildWidget(
-    animation: animation,
-    direction: direction,
-    minScale: minScale,
-    resolvedAlignment: _resolveAlignment(
-      alignment,
-      _edgeAlignment(direction),
-      context,
-    ),
-    translateFactor: translateFactor,
-    fadeStrength: fadeStrength,
-    distance: distance,
-    child: child,
-  );
+  }) {
+    final resolvedOrigin = _resolveOrigin(origin, context);
+    return _buildWidget(
+      animation: animation,
+      resolvedOrigin: resolvedOrigin,
+      minScale: minScale,
+      resolvedAnchor: _resolveAnchor(anchor, resolvedOrigin, context),
+      translateFactor: translateFactor,
+      fadeStrength: fadeStrength,
+      distance: distance,
+      child: child,
+    );
+  }
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double minScale,
-    required Alignment resolvedAlignment,
+    required Alignment resolvedAnchor,
     double? translateFactor,
     required double fadeStrength,
     double? distance,
     required Widget child,
   }) {
-    final isHorizontal = direction == .left || direction == .right;
+    final hasX = resolvedOrigin.x.abs() >= 1e-6;
+    final hasY = resolvedOrigin.y.abs() >= 1e-6;
+    final scaleXAxis = !(!hasX && hasY);
+    final scaleYAxis = !(hasX && !hasY);
+    final hasMotion = hasX || hasY;
     final effectiveTranslateFactor =
         translateFactor ?? (distance != null ? 1.0 : 0.0);
     return _EcMatrixTransitionWidget(
@@ -288,7 +294,7 @@ final class _EcStretchTransition extends EcTransition {
         );
         if (alpha == 0) return false;
         return currentScale != 1.0 ||
-            effectiveTranslateFactor != 0.0 ||
+            (effectiveTranslateFactor != 0.0 && hasMotion) ||
             alpha < 255;
       },
       evaluator: (size, value) {
@@ -299,7 +305,7 @@ final class _EcStretchTransition extends EcTransition {
         }
         final offset = _computeTranslationOffset(
           size,
-          direction,
+          resolvedOrigin,
           remaining,
           effectiveTranslateFactor,
           distance,
@@ -310,15 +316,15 @@ final class _EcStretchTransition extends EcTransition {
         }
         final local = Matrix4.identity()
           ..scaleByDouble(
-            isHorizontal ? currentScale : 1.0,
-            isHorizontal ? 1.0 : currentScale,
+            scaleXAxis ? currentScale : 1.0,
+            scaleYAxis ? currentScale : 1.0,
             1.0,
             1.0,
           );
         return _MatrixFrame(
-          matrix: _applyAlignmentAndOffset(
+          matrix: _applyAnchorAndOffset(
             local,
-            resolvedAlignment,
+            resolvedAnchor,
             size,
             offset: offset,
           ),
@@ -334,16 +340,11 @@ final class _EcStretchTransition extends EcTransition {
       identical(this, other) ||
       other is _EcStretchTransition &&
           minScale == other.minScale &&
-          alignment == other.alignment &&
+          anchor == other.anchor &&
           translateFactor == other.translateFactor &&
           fadeStrength == other.fadeStrength;
 
   @override
-  int get hashCode => Object.hash(
-    runtimeType,
-    minScale,
-    alignment,
-    translateFactor,
-    fadeStrength,
-  );
+  int get hashCode =>
+      Object.hash(runtimeType, minScale, anchor, translateFactor, fadeStrength);
 }

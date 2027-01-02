@@ -2,23 +2,33 @@
 
 part of '../ec_transition.dart';
 
-Rect _directionalWipeRect(
+Rect _originWipeRect(
   Size size,
-  AxisDirection direction,
+  Alignment origin,
   double t,
   double clipOverflow,
 ) {
   if (t <= 0.0 || size.isEmpty) return Rect.zero;
-  final left = -clipOverflow;
-  final top = -clipOverflow;
-  final w = size.width + 2.0 * clipOverflow;
-  final h = size.height + 2.0 * clipOverflow;
-  return switch (direction) {
-    .left => Rect.fromLTWH(left, top, w * t, h),
-    .right => Rect.fromLTWH(left + w * (1.0 - t), top, w * t, h),
-    .up => Rect.fromLTWH(left, top, w, h * t),
-    .down => Rect.fromLTWH(left, top + h * (1.0 - t), w, h * t),
-  };
+  final hasX = origin.x.abs() >= 1e-6;
+  final hasY = origin.y.abs() >= 1e-6;
+  final ax = ((origin.x + 1.0) * 0.5).clamp(0.0, 1.0);
+  final ay = ((origin.y + 1.0) * 0.5).clamp(0.0, 1.0);
+  final wFactor = (!hasX && hasY) ? 1.0 : t;
+  final hFactor = (hasX && !hasY) ? 1.0 : t;
+  final bounds = Rect.fromLTRB(
+    -clipOverflow,
+    -clipOverflow,
+    size.width + clipOverflow,
+    size.height + clipOverflow,
+  );
+  final w = bounds.width * wFactor;
+  final h = bounds.height * hFactor;
+  return Rect.fromLTWH(
+    bounds.left + ax * (bounds.width - w),
+    bounds.top + ay * (bounds.height - h),
+    w,
+    h,
+  );
 }
 
 final class _EcWipeTransition extends EcTransition {
@@ -40,12 +50,12 @@ final class _EcWipeTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     parallaxFactor: parallaxFactor,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
@@ -55,22 +65,23 @@ final class _EcWipeTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double parallaxFactor,
     required double fadeStrength,
     required double clipOverflow,
     double? distance,
     required Widget child,
   }) {
-    final hasParallax = parallaxFactor != 0.0;
+    final hasParallax =
+        parallaxFactor != 0.0 && _hasOriginMotion(resolvedOrigin);
     return _EcClipRectTransitionWidget(
       animation: animation,
       clipEvaluator: (size, t) =>
-          _directionalWipeRect(size, direction, t, clipOverflow),
+          _originWipeRect(size, resolvedOrigin, t, clipOverflow),
       offsetEvaluator: hasParallax
           ? (size, remaining) => _computeTranslationOffset(
               size,
-              direction,
+              resolvedOrigin,
               remaining,
               parallaxFactor,
               distance,
@@ -97,7 +108,7 @@ final class _EcWipeTransition extends EcTransition {
 
 final class _EcCircularRevealTransition extends EcTransition {
   const _EcCircularRevealTransition({
-    this.alignment,
+    this.anchor,
     this.minRadius = 0.0,
     this.fadeStrength = 0.0,
     this.clipOverflow = 0.0,
@@ -108,7 +119,7 @@ final class _EcCircularRevealTransition extends EcTransition {
        ),
        assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
 
-  final AlignmentGeometry? alignment;
+  final AlignmentGeometry? anchor;
   final double minRadius;
   final double fadeStrength;
   final double clipOverflow;
@@ -117,32 +128,31 @@ final class _EcCircularRevealTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
-  }) => _buildWidget(
-    animation: animation,
-    resolvedAlignment: _resolveAlignment(
-      alignment,
-      _edgeAlignment(direction),
-      context,
-    ),
-    minRadius: minRadius,
-    fadeStrength: fadeStrength,
-    clipOverflow: clipOverflow,
-    child: child,
-  );
+  }) {
+    final resolvedOrigin = _resolveOrigin(origin, context);
+    return _buildWidget(
+      animation: animation,
+      resolvedAnchor: _resolveAnchor(anchor, resolvedOrigin, context),
+      minRadius: minRadius,
+      fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
+      child: child,
+    );
+  }
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required Alignment resolvedAlignment,
+    required Alignment resolvedAnchor,
     required double minRadius,
     required double fadeStrength,
     required double clipOverflow,
     required Widget child,
   }) => _EcClipPathTransitionWidget(
     animation: animation,
-    alignment: resolvedAlignment,
+    anchor: resolvedAnchor,
     minRadius: minRadius,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
@@ -153,19 +163,14 @@ final class _EcCircularRevealTransition extends EcTransition {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is _EcCircularRevealTransition &&
-          alignment == other.alignment &&
+          anchor == other.anchor &&
           minRadius == other.minRadius &&
           fadeStrength == other.fadeStrength &&
           clipOverflow == other.clipOverflow;
 
   @override
-  int get hashCode => Object.hash(
-    runtimeType,
-    alignment,
-    minRadius,
-    fadeStrength,
-    clipOverflow,
-  );
+  int get hashCode =>
+      Object.hash(runtimeType, anchor, minRadius, fadeStrength, clipOverflow);
 }
 
 final class _EcPillRevealTransition extends EcTransition {
@@ -173,7 +178,7 @@ final class _EcPillRevealTransition extends EcTransition {
     this.startRadius = 48.0,
     this.endRadius = 0.0,
     this.crossAxisScale = 0.4,
-    this.alignment,
+    this.anchor,
     this.fadeStrength = 0.0,
     this.clipOverflow = 0.0,
   }) : assert(startRadius >= 0.0, 'startRadius must be >= 0.0.'),
@@ -191,7 +196,7 @@ final class _EcPillRevealTransition extends EcTransition {
   final double startRadius;
   final double endRadius;
   final double crossAxisScale;
-  final AlignmentGeometry? alignment;
+  final AlignmentGeometry? anchor;
   final double fadeStrength;
   final double clipOverflow;
 
@@ -199,42 +204,41 @@ final class _EcPillRevealTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
-  }) => _buildWidget(
-    animation: animation,
-    direction: direction,
-    startRadius: startRadius,
-    endRadius: endRadius,
-    crossAxisScale: crossAxisScale,
-    resolvedAlignment: _resolveAlignment(
-      alignment,
-      _edgeAlignment(direction),
-      context,
-    ),
-    fadeStrength: fadeStrength,
-    clipOverflow: clipOverflow,
-    child: child,
-  );
+  }) {
+    final resolvedOrigin = _resolveOrigin(origin, context);
+    return _buildWidget(
+      animation: animation,
+      resolvedOrigin: resolvedOrigin,
+      startRadius: startRadius,
+      endRadius: endRadius,
+      crossAxisScale: crossAxisScale,
+      resolvedAnchor: _resolveAnchor(anchor, resolvedOrigin, context),
+      fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
+      child: child,
+    );
+  }
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double startRadius,
     required double endRadius,
     required double crossAxisScale,
-    required Alignment resolvedAlignment,
+    required Alignment resolvedAnchor,
     required double fadeStrength,
     required double clipOverflow,
     required Widget child,
   }) => _EcClipRRectTransitionWidget(
     animation: animation,
-    direction: direction,
+    origin: resolvedOrigin,
     startRadius: startRadius,
     endRadius: endRadius,
     crossAxisScale: crossAxisScale,
-    alignment: resolvedAlignment,
+    anchor: resolvedAnchor,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
     child: child,
@@ -247,7 +251,7 @@ final class _EcPillRevealTransition extends EcTransition {
           startRadius == other.startRadius &&
           endRadius == other.endRadius &&
           crossAxisScale == other.crossAxisScale &&
-          alignment == other.alignment &&
+          anchor == other.anchor &&
           fadeStrength == other.fadeStrength &&
           clipOverflow == other.clipOverflow;
 
@@ -257,7 +261,7 @@ final class _EcPillRevealTransition extends EcTransition {
     startRadius,
     endRadius,
     crossAxisScale,
-    alignment,
+    anchor,
     fadeStrength,
     clipOverflow,
   );
@@ -282,12 +286,13 @@ final class _EcCurtainTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    axis: axis ?? axisDirectionToAxis(direction),
+    resolvedOrigin: _resolveOrigin(origin, context),
+    axis: axis,
     fadeStrength: fadeStrength,
     clipOverflow: clipOverflow,
     child: child,
@@ -295,27 +300,33 @@ final class _EcCurtainTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required Axis axis,
+    required Alignment resolvedOrigin,
+    required Axis? axis,
     required double fadeStrength,
     required double clipOverflow,
     required Widget child,
-  }) => _EcClipRectTransitionWidget(
-    animation: animation,
-    clipEvaluator: (size, t) {
-      if (t <= 0.0 || size.isEmpty) return Rect.zero;
-      final totalW = size.width + 2.0 * clipOverflow;
-      final totalH = size.height + 2.0 * clipOverflow;
-      if (axis == .horizontal) {
-        final w = totalW * t;
-        return Rect.fromLTWH((size.width - w) * 0.5, -clipOverflow, w, totalH);
-      }
-      final h = totalH * t;
-      return Rect.fromLTWH(-clipOverflow, (size.height - h) * 0.5, totalW, h);
-    },
-    fadeStrength: fadeStrength,
-    requireExactRest: false,
-    child: child,
-  );
+  }) {
+    final hasX = resolvedOrigin.x.abs() >= 1e-6;
+    final hasY = resolvedOrigin.y.abs() >= 1e-6;
+    final splitX = axis == .horizontal || (axis == null && !(!hasX && hasY));
+    final splitY = axis == .vertical || (axis == null && !(hasX && !hasY));
+    return _EcClipRectTransitionWidget(
+      animation: animation,
+      clipEvaluator: (size, t) {
+        if (t <= 0.0 || size.isEmpty) return Rect.zero;
+        final totalW = size.width + 2.0 * clipOverflow;
+        final totalH = size.height + 2.0 * clipOverflow;
+        final w = splitX ? totalW * t : totalW;
+        final h = splitY ? totalH * t : totalH;
+        final left = splitX ? (size.width - w) * 0.5 : -clipOverflow;
+        final top = splitY ? (size.height - h) * 0.5 : -clipOverflow;
+        return Rect.fromLTWH(left, top, w, h);
+      },
+      fadeStrength: fadeStrength,
+      requireExactRest: false,
+      child: child,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>

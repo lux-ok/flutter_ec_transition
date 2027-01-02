@@ -12,7 +12,7 @@ final class _EcNoneTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => child;
@@ -34,10 +34,10 @@ final class _EcCustomTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
-  }) => builder(context, animation, direction, distance, child);
+  }) => builder(context, animation, origin, distance, child);
 
   @override
   bool operator ==(Object other) =>
@@ -60,7 +60,7 @@ final class _EcComposeTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) {
@@ -71,7 +71,7 @@ final class _EcComposeTransition extends EcTransition {
       result = transition.build(
         context: context,
         animation: animation,
-        direction: direction,
+        origin: origin,
         distance: distance,
         child: result,
       );

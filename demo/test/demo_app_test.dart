@@ -50,6 +50,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('shape: .hexagon'), findsOneWidget);
 
+      final gridRevealChip = find.text('Grid Reveal');
+      await tester.ensureVisible(gridRevealChip);
+      await tester.tap(gridRevealChip);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('EcTransition.gridReveal('), findsOneWidget);
+
+      final gridHexChip = find.text('hexagon');
+      await tester.ensureVisible(gridHexChip);
+      await tester.tap(gridHexChip);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('shape: .hexagon'), findsOneWidget);
+
       // Tab 2: Dual-Side Card (Hover me + Custom mix & match)
       await tester.tap(find.text('Dual-Side Card'));
       await tester.pumpAndSettle();

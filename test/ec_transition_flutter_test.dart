@@ -3100,6 +3100,216 @@ void main() {
       );
     });
   });
+
+  group('EcTransition.gridReveal', () {
+    testWidgets(
+      'rests cleanly, preserves child State, zero rebuilds, and supports all 6 shapes',
+      (tester) async {
+        final controller = AnimationController(vsync: tester, value: 1.0);
+        addTearDown(controller.dispose);
+
+        var initCount = 0;
+        var buildCount = 0;
+        final events = <String>[];
+        final child = _LifecycleProbe(label: 'grid', events: events);
+
+        Widget wrap(Widget inner) => Directionality(
+          textDirection: .ltr,
+          child: Center(child: SizedBox(width: 240, height: 160, child: inner)),
+        );
+
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) {
+                buildCount++;
+                return const EcTransition.gridReveal().build(
+                  context: context,
+                  animation: controller,
+                  origin: Alignment.centerLeft,
+                  child: SizedBox(width: 240, height: 160, child: _GridProbe()),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(buildCount, 1);
+
+        // Rest fast-path must disable compositing.
+        final renderObj = tester.renderObject<RenderProxyBox>(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_EcGridRevealTransitionWidget',
+          ),
+        );
+        // ignore: invalid_use_of_protected_member
+        expect(renderObj.alwaysNeedsCompositing, isFalse);
+
+        // Driving progress triggers zero widget rebuilds and preserves State.
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) {
+                initCount++;
+                return const EcTransition.gridReveal().build(
+                  context: context,
+                  animation: controller,
+                  origin: Alignment.centerLeft,
+                  child: child,
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(events, ['init:grid']);
+        for (final v in [0.0, 0.25, 0.5, 0.85, 1.0, -0.2, 1.2]) {
+          controller.value = v;
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'value=$v');
+        }
+        expect(initCount, 1);
+        expect(events, ['init:grid']);
+
+        // Static builder + hit-test suppression at 0.0 and pass-through at 1.0.
+        var taps = 0;
+        controller.value = 0.0;
+        await tester.pumpWidget(
+          wrap(
+            EcTransition.buildGridReveal(
+              animation: controller,
+              origin: Alignment.center,
+              invert: false,
+              child: GestureDetector(
+                behavior: .opaque,
+                onTap: () => taps++,
+                child: const SizedBox(width: 200, height: 120),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(GestureDetector), warnIfMissed: false);
+        expect(taps, 0);
+
+        controller.value = 1.0;
+        await tester.pump();
+        await tester.tap(find.byType(GestureDetector));
+        expect(taps, 1);
+
+        // All 6 shapes x invert false/true x angle x 4 origins x overshoot.
+        for (final shape in EcTransitionGridRevealShape.values) {
+          for (final invert in const [false, true]) {
+            for (final origin in const [
+              Alignment.centerLeft,
+              Alignment.topLeft,
+              Alignment.center,
+              Alignment.bottomCenter,
+            ]) {
+              final cfg = EcTransition.gridReveal(
+                shape: shape,
+                angle: 45.0,
+                invert: invert,
+                fadeStrength: 0.3,
+                clipOverflow: 16.0,
+                seed: 3,
+              );
+              await tester.pumpWidget(
+                wrap(
+                  Builder(
+                    builder: (context) => cfg.build(
+                      context: context,
+                      animation: controller,
+                      origin: origin,
+                      child: const SizedBox(width: 240, height: 160),
+                    ),
+                  ),
+                ),
+              );
+              for (final v in const [0.0, 0.5, 1.0, -0.2, 1.2]) {
+                controller.value = v;
+                await tester.pump();
+                expect(
+                  tester.takeException(),
+                  isNull,
+                  reason: 'shape=$shape invert=$invert origin=$origin v=$v',
+                );
+              }
+            }
+          }
+        }
+      },
+    );
+
+    test('equality, hashCode, and parameter assertions', () {
+      const a = EcTransition.gridReveal(
+        shape: EcTransitionGridRevealShape.hexagon,
+        tileSize: 32,
+        stagger: 0.4,
+        randomness: 0.25,
+        angle: 30,
+        invert: true,
+        fadeStrength: 0.5,
+        clipOverflow: 12,
+        seed: 5,
+      );
+      const b = EcTransition.gridReveal(
+        shape: EcTransitionGridRevealShape.hexagon,
+        tileSize: 32,
+        stagger: 0.4,
+        randomness: 0.25,
+        angle: 30,
+        invert: true,
+        fadeStrength: 0.5,
+        clipOverflow: 12,
+        seed: 5,
+      );
+      const c = EcTransition.gridReveal(
+        shape: EcTransitionGridRevealShape.diamond,
+        tileSize: 32,
+        stagger: 0.4,
+        randomness: 0.25,
+        angle: 30,
+        invert: true,
+        fadeStrength: 0.5,
+        clipOverflow: 12,
+        seed: 5,
+      );
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(c));
+
+      expect(
+        () => EcTransition.gridReveal(tileSize: 0.0),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.gridReveal(stagger: 0.9),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.gridReveal(randomness: 1.5),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.gridReveal(fadeStrength: -0.1),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.gridReveal(clipOverflow: -1.0),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+  });
+}
+
+class _GridProbe extends StatelessWidget {
+  const _GridProbe();
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF4F46E5));
 }
 
 class _SwitcherCase {

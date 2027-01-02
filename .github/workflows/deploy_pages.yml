@@ -56,6 +56,15 @@ jobs:
         working-directory: demo
         run: flutter build web --release --pwa-strategy=none --base-href "/ec_transition_flutter/"
 
+      - name: Cache-bust demo assets
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          printf '{"v":"%s"}\n' "${SHORT_SHA}" > demo/build/web/version.json
+          sed -i "s|__EC_BUILD_SHA__|${SHORT_SHA}|g; s|flutter_bootstrap\.js|flutter_bootstrap.js?v=${SHORT_SHA}|g" demo/build/web/index.html
+          if [ -f demo/build/web/flutter_bootstrap.js ]; then
+            sed -i "s|main\.dart\.js|main.dart.js?v=${SHORT_SHA}|g" demo/build/web/flutter_bootstrap.js
+          fi
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

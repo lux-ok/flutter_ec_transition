@@ -125,6 +125,7 @@ enum _TransitionPreset {
   circularReveal('Circular Reveal'),
   pillReveal('Pill Reveal'),
   curtain('Curtain'),
+  gridReveal('Grid Reveal'),
   blur('Blur'),
   skew('Skew'),
   arc('Arc'),
@@ -500,6 +501,9 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   double _depth = 220.0;
   double _solidifyRatio = 0.18;
   EcTransitionShatter3dShape _shatter3dShape = .triangle;
+  EcTransitionGridRevealShape _gridShape = .circle;
+  double _gridRandomness = 0.18;
+  bool _gridInvert = false;
   bool _shatterScrim = false;
 
   Color _shatterScrimColor(ColorScheme scheme) => scheme.onSurface.withValues(
@@ -591,6 +595,15 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .curtain:
+          _clipOverflow = 32.0;
+          _fadeStrength = 0.0;
+        case .gridReveal:
+          _gridShape = .circle;
+          _tileSize = 36.0;
+          _stagger = 0.50;
+          _gridRandomness = 0.18;
+          _angle = 0.0;
+          _gridInvert = false;
           _clipOverflow = 32.0;
           _fadeStrength = 0.0;
         case .blur:
@@ -738,6 +751,16 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       fadeStrength: _fadeStrength,
       clipOverflow: _clipOverflow,
     ),
+    .gridReveal => EcTransition.gridReveal(
+      shape: _gridShape,
+      tileSize: _tileSize,
+      stagger: _stagger,
+      randomness: _gridRandomness,
+      angle: _angle,
+      invert: _gridInvert,
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+    ),
     .blur => EcTransition.blur(
       sigma: _sigma,
       scale: _scale,
@@ -851,6 +874,8 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       'const EcTransition.pillReveal(\n  startRadius: ${_fmt(_startRadius)},\n  endRadius: ${_fmt(_endRadius)},\n  crossAxisScale: ${_fmt(_crossAxisScale)},\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .curtain =>
       'const EcTransition.curtain(\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
+    .gridReveal =>
+      'const EcTransition.gridReveal(\n  shape: .${_gridShape.name},\n  tileSize: ${_fmt(_tileSize)},\n  stagger: ${_fmt(_stagger)},\n  randomness: ${_fmt(_gridRandomness)},\n  angle: ${_fmt(_angle)},\n  invert: $_gridInvert,\n  fadeStrength: ${_fmt(_fadeStrength)},${_clipOverflow > 0 ? '\n  clipOverflow: ${_fmt(_clipOverflow)},' : ''}\n)',
     .blur =>
       'const EcTransition.blur(\n  sigma: ${_fmt(_sigma)},\n  scale: ${_fmt(_scale)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n)',
     .skew =>
@@ -1028,6 +1053,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _TransitionPreset.circularReveal,
       _TransitionPreset.pillReveal,
       _TransitionPreset.curtain,
+      _TransitionPreset.gridReveal,
       _TransitionPreset.shatterSquare,
       _TransitionPreset.shatterTriangle,
       _TransitionPreset.shatterShard,
@@ -1042,6 +1068,60 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           onChanged: (v) => setState(() => _clipOverflow = v),
         ),
       );
+    }
+    if (_preset == .gridReveal) {
+      items.addAll([
+        Text('shape', style: Theme.of(context).textTheme.labelMedium),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final shape in EcTransitionGridRevealShape.values)
+              ChoiceChip(
+                label: Text(shape.name),
+                selected: _gridShape == shape,
+                onSelected: (_) {
+                  setState(() => _gridShape = shape);
+                  _playForward();
+                },
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('invert (perforation holes)'),
+          value: _gridInvert,
+          onChanged: (v) => setState(() => _gridInvert = v),
+        ),
+        _LabeledSlider(
+          label: 'tileSize',
+          value: _tileSize,
+          min: 16.0,
+          max: 80.0,
+          onChanged: (v) => setState(() => _tileSize = v),
+        ),
+        _LabeledSlider(
+          label: 'stagger',
+          value: _stagger,
+          min: 0.0,
+          max: 0.85,
+          onChanged: (v) => setState(() => _stagger = v),
+        ),
+        _LabeledSlider(
+          label: 'randomness',
+          value: _gridRandomness,
+          min: 0.0,
+          max: 1.0,
+          onChanged: (v) => setState(() => _gridRandomness = v),
+        ),
+        _LabeledSlider(
+          label: 'angle (deg)',
+          value: _angle,
+          min: -180.0,
+          max: 180.0,
+          onChanged: (v) => setState(() => _angle = v),
+        ),
+      ]);
     }
     if (const [
       _TransitionPreset.shatterSquare,
@@ -1686,6 +1766,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       ),
       .pillReveal => const EcTransition.pillReveal(),
       .curtain => const EcTransition.curtain(),
+      .gridReveal => const EcTransition.gridReveal(),
       .blur => const EcTransition.blur(sigma: 14.0, scale: 1.05),
       .skew => const EcTransition.skew(),
       .arc => const EcTransition.arc(angle: 6.0),

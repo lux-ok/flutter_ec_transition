@@ -15,6 +15,7 @@ part 'transitions/reveal_transitions.dart';
 part 'transitions/dynamic_transitions.dart';
 part 'transitions/shatter_transition.dart';
 part 'transitions/shatter3d_transition.dart';
+part 'transitions/grid_reveal_transition.dart';
 
 /// Fragment geometry used by [EcTransition.shatter].
 enum EcShatterShape {
@@ -55,6 +56,36 @@ enum EcTransitionShatter3dShape {
 
   /// 45° diamond lattice facets clipped flush along the border.
   diamond,
+}
+
+/// Cell geometry used by [EcTransition.gridReveal].
+///
+/// Unlike [EcTransitionShatter3dShape] (which requires strictly seamless
+/// tiling for flying 3D facets), [EcTransitionGridRevealShape] supports both
+/// perforated halftone grids ([circle], [roundedSquare]) and regular lattice
+/// reveals ([square], [hexagon], [diamond], [blinds]) that scale in place.
+enum EcTransitionGridRevealShape {
+  /// 2D grid of circles whose max radius `hypot(cellW/2, cellH/2)` seals each
+  /// cell at rest and shrinks through halftone perforations to pinpoints.
+  circle,
+
+  /// 2D grid of axis-aligned square/tile cells scaling in place (supports
+  /// `angle` spin).
+  square,
+
+  /// 2D grid of flush squares that smoothly morph into rounded squares and
+  /// circles as they shrink.
+  roundedSquare,
+
+  /// Flat-top honeycomb lattice of regular hexagons scaling in place.
+  hexagon,
+
+  /// Staggered 45° diamond lattice scaling in place.
+  diamond,
+
+  /// Parallel louver slats oriented from `origin` (vertical for horizontal
+  /// and center origins, horizontal for vertical origins).
+  blinds,
 }
 
 /// Signature for a custom widget transition driven by a standard Flutter
@@ -254,6 +285,47 @@ sealed class EcTransition {
     double fadeStrength,
     double clipOverflow,
   }) = _EcCurtainTransition;
+
+  /// Perforated / grid-array mask reveal transition supporting 6 geometries
+  /// via [shape] (defaulting to [EcTransitionGridRevealShape.circle]).
+  ///
+  /// Renders all cells (or inverted perforation holes when [invert] is `true`)
+  /// inside a single `ClipPath` with `PathFillType.nonZero` winding — zero
+  /// `saveLayer` overhead and zero hairline overlap artifacts.
+  ///
+  /// * [shape]: Cell geometry ([EcTransitionGridRevealShape.circle],
+  ///   [EcTransitionGridRevealShape.square],
+  ///   [EcTransitionGridRevealShape.roundedSquare],
+  ///   [EcTransitionGridRevealShape.hexagon],
+  ///   [EcTransitionGridRevealShape.diamond], or
+  ///   [EcTransitionGridRevealShape.blinds]). Defaults to
+  ///   [EcTransitionGridRevealShape.circle].
+  /// * [tileSize]: Approximate cell span in logical pixels (`> 0.0`). Defaults
+  ///   to `36.0`.
+  /// * [stagger]: Fraction of animation duration spent staggering cell start
+  ///   times (`0.0` to `0.85`). Defaults to `0.50`.
+  /// * [randomness]: Blend between directional wave (`0.0`) and deterministic
+  ///   hash scatter (`1.0`). Defaults to `0.18`.
+  /// * [angle]: Maximum per-cell spin angle in degrees while scaling. Defaults
+  ///   to `0.0`.
+  /// * [invert]: When `true`, cuts shrinking perforation holes out of each cell
+  ///   so the background reveals through a lattice grid. Defaults to `false`.
+  /// * [fadeStrength]: Optional global fade intensity (`0.0` to `1.0`).
+  ///   Defaults to `0.0`.
+  /// * [clipOverflow]: Extra padding in logical pixels around the child bounds
+  ///   so overflowing shadows are preserved (`>= 0.0`). Defaults to `0.0`.
+  /// * [seed]: Deterministic seed controlling randomized cell delays.
+  const factory EcTransition.gridReveal({
+    EcTransitionGridRevealShape shape,
+    double tileSize,
+    double stagger,
+    double randomness,
+    double angle,
+    bool invert,
+    double fadeStrength,
+    double clipOverflow,
+    int seed,
+  }) = _EcGridRevealTransition;
 
   // ---------------------------------------------------------------------------
   // Optical & Kinetic transitions
@@ -921,6 +993,52 @@ sealed class EcTransition {
       secondaryColor: secondaryColor,
       seed: seed,
       distance: distance,
+      child: child,
+    );
+  }
+
+  /// Builds a perforated / grid-array mask reveal transition directly from
+  /// [animation].
+  static Widget buildGridReveal({
+    required Animation<double> animation,
+    required AlignmentGeometry origin,
+    EcTransitionGridRevealShape shape = EcTransitionGridRevealShape.circle,
+    double tileSize = 36.0,
+    double stagger = 0.50,
+    double randomness = 0.18,
+    double angle = 0.0,
+    bool invert = false,
+    double fadeStrength = 0.0,
+    double clipOverflow = 0.0,
+    int seed = 0,
+    required Widget child,
+  }) {
+    assert(tileSize > 0.0, 'tileSize must be > 0.0.');
+    assert(
+      stagger >= 0.0 && stagger <= 0.85,
+      'stagger must be between 0.0 and 0.85.',
+    );
+    assert(
+      randomness >= 0.0 && randomness <= 1.0,
+      'randomness must be between 0.0 and 1.0.',
+    );
+    assert(
+      fadeStrength >= 0.0 && fadeStrength <= 1.0,
+      'fadeStrength must be between 0.0 and 1.0.',
+    );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
+    return _EcGridRevealTransition._buildWidget(
+      animation: animation,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
+      shape: shape,
+      tileSize: tileSize,
+      stagger: stagger,
+      randomness: randomness,
+      angle: angle,
+      invert: invert,
+      fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
+      seed: seed,
       child: child,
     );
   }

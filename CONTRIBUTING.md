@@ -1,4 +1,4 @@
-# Contributing to `flutter_ec_transition`
+# Contributing to `ec_transition_flutter`
 
 Thank you for contributing. This repository follows a strict `dev` → `main` release flow so that `main` always reflects stable releases.
 

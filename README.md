@@ -1,8 +1,8 @@
-# flutter_ec_transition
+# ec_transition_flutter
 
-[![pub package](https://img.shields.io/pub/v/flutter_ec_transition.svg)](https://pub.dev/packages/flutter_ec_transition)
-[![CI](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml/badge.svg)](https://github.com/lux-ok/flutter_ec_transition/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lux-ok/flutter_ec_transition/blob/main/LICENSE)
+[![pub package](https://img.shields.io/pub/v/ec_transition_flutter.svg)](https://pub.dev/packages/ec_transition_flutter)
+[![CI](https://github.com/lux-ok/ec_transition_flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/lux-ok/ec_transition_flutter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lux-ok/ec_transition_flutter/blob/main/LICENSE)
 
 Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven transitions for Flutter — **zero third-party dependencies** (pure `widgets` layer).
 
@@ -14,23 +14,23 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 - **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AxisDirection, double? distance)` for seamless drag scrubbing.
 - **17 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), plus `compose` and `custom`.
 
-### Live Interactive Demo → [lux-ok.github.io/flutter_ec_transition](https://lux-ok.github.io/flutter_ec_transition/)
+### Live Interactive Demo → [lux-ok.github.io/ec_transition_flutter](https://lux-ok.github.io/ec_transition_flutter/)
 
 | Shatter · Square | Shatter · Triangle |
 | :---: | :---: |
-| ![Shatter Square](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_square.webp) | ![Shatter Triangle](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/shatter_triangle.webp) |
+| ![Shatter Square](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/media/shatter_square.webp) | ![Shatter Triangle](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/media/shatter_triangle.webp) |
 
 | Dual-Side 3D Cube | Mix & Match: Shard → Circle |
 | :---: | :---: |
-| ![Dual-Side 3D Cube](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_3d_cube.webp) | ![Shard Shatter to Circular Reveal](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/media/dual_shatter_circle.webp) |
+| ![Dual-Side 3D Cube](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/media/dual_3d_cube.webp) | ![Shard Shatter to Circular Reveal](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/media/dual_shatter_circle.webp) |
 
 | Playground | Dual-Side Card | Widgets & Route |
 | :---: | :---: | :---: |
-| ![Playground](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/playground.webp) | ![Dual-Side Card](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/dual_side_card.webp) | ![Widgets & Route](https://raw.githubusercontent.com/lux-ok/flutter_ec_transition/main/doc/screenshots/widgets_and_route.webp) |
+| ![Playground](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/screenshots/playground.webp) | ![Dual-Side Card](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/screenshots/dual_side_card.webp) | ![Widgets & Route](https://raw.githubusercontent.com/lux-ok/ec_transition_flutter/main/doc/screenshots/widgets_and_route.webp) |
 
 ---
 
-## Why `flutter_ec_transition`?
+## Why `ec_transition_flutter`?
 
 - **Zero per-frame widget rebuilds**: Unlike Flutter's `SlideTransition`, `ScaleTransition`, and `RotationTransition` (which extend `AnimatedWidget`), built-in `EcTransition` effects listen to `Animation<double>` directly inside `RenderProxyBox` (`markNeedsPaint()` / `markNeedsSemanticsUpdate()` only — zero layout passes per frame).
 - **Zero resting GPU overhead**: At `animation.value == 1.0`, every `LayerHandle` and cached `Path` is cleared to `null`, `alwaysNeedsCompositing` returns `false`, and `paint()` / `hitTest()` short-circuit straight to the child.
@@ -104,30 +104,30 @@ Every built-in transition also provides a matching static builder (`EcTransition
 ### From pub.dev (Recommended)
 
 ```bash
-flutter pub add flutter_ec_transition
+flutter pub add ec_transition_flutter
 ```
 
 Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  flutter_ec_transition: ^0.8.1
+  ec_transition_flutter: ^0.8.1
 ```
 
 ### From Git (Fallback)
 
 ```yaml
 dependencies:
-  flutter_ec_transition:
+  ec_transition_flutter:
     git:
-      url: https://github.com/lux-ok/flutter_ec_transition.git
+      url: https://github.com/lux-ok/ec_transition_flutter.git
       ref: v0.8.1
 ```
 
 Then import:
 
 ```dart
-import 'package:flutter_ec_transition/flutter_ec_transition.dart';
+import 'package:ec_transition_flutter/ec_transition_flutter.dart';
 ```
 
 ---

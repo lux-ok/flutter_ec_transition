@@ -45,7 +45,7 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
 
 ## 5. Dependency Boundaries, Demo, Docs & Testing
 
-- **Dependency boundaries**: Core files (`lib/flutter_ec_transition.dart`, `lib/src/**`) may only import Dart SDK libraries and Flutter `foundation` / `rendering` / `widgets` layers — never third-party packages, `package:material_ui/material_ui.dart`, or `package:flutter/material.dart`. Only `example/` and `demo/` may import `package:material_ui/material_ui.dart`.
+- **Dependency boundaries**: Core files (`lib/ec_transition_flutter.dart`, `lib/src/**`) may only import Dart SDK libraries and Flutter `foundation` / `rendering` / `widgets` layers — never third-party packages, `package:material_ui/material_ui.dart`, or `package:flutter/material.dart`. Only `example/` and `demo/` may import `package:material_ui/material_ui.dart`.
 - **Interactive demo**: Keep `example/` as a minimal `pub.dev` usage snippet (no platform runners) and showcase all effects, recipes, and shell widgets in the 6-platform `demo/` app (deployed to GitHub Pages).
 - **Dartdoc & const-safe assertions**: Document all public classes, typedefs, factories, and parameters with `///` comments (including defaults and valid ranges). Keep constructor `assert` clauses strictly `const`-compatible.
 - **Required tests**: Every new or modified effect must include pure-`widgets` tests covering:

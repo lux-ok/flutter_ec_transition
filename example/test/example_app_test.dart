@@ -1,6 +1,5 @@
+import 'package:ec_transition_flutter_example/main.dart' as app;
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:flutter_ec_transition_example/main.dart' as app;
 
 void main() {
   testWidgets('example app toggles banner and flips card', (tester) async {

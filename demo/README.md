@@ -1,4 +1,4 @@
-# flutter_ec_transition Demo
+# ec_transition_flutter Demo
 
 Interactive gallery app showcasing all 16 orthogonal `EcTransition` constructors, signature recipes, `EcAnimatedTransition`, `EcTransitionCrossFade` (3D flip / cube / mixed cards), and `EcTransitionPageRoute` across all 6 Flutter platforms (Android, iOS, macOS, Windows, Linux, and Web).
 
@@ -11,4 +11,4 @@ flutter run          # or specify a target: -d chrome, -d linux, -d macos, -d wi
 
 ## Live Web Demo
 
-https://lux-ok.github.io/flutter_ec_transition/
+https://lux-ok.github.io/ec_transition_flutter/

@@ -67,7 +67,7 @@ jobs:
       - name: Check if package exists on pub.dev
         id: check_pub
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://pub.dev/api/packages/flutter_ec_transition)
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://pub.dev/api/packages/ec_transition_flutter)
           if [ "$STATUS" = "200" ]; then
             echo "package_exists=true" >> "$GITHUB_OUTPUT"
           else

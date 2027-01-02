@@ -1,4 +1,4 @@
-import 'package:flutter_ec_transition/flutter_ec_transition.dart';
+import 'package:ec_transition_flutter/ec_transition_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -25,7 +25,7 @@ class _ExamplePageState extends State<_ExamplePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('flutter_ec_transition')),
+    appBar: AppBar(title: const Text('ec_transition_flutter')),
     body: Center(
       child: Column(
         mainAxisSize: .min,

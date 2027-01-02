@@ -1,5 +1,5 @@
-name: flutter_ec_transition_demo
-description: "Interactive gallery demo for flutter_ec_transition."
+name: ec_transition_flutter_demo
+description: "Interactive gallery demo for ec_transition_flutter."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_ec_transition:
+  ec_transition_flutter:
     path: ../
   material_ui: ^1.11.0
 

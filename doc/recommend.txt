@@ -1,9 +1,9 @@
-flutter_ec_transition 架構邊界建議筆記
+ec_transition_flutter 架構邊界建議筆記
 ========================================
 
 總結
 ----
-目前 flutter_ec_transition 的核心抽象邊界是正確的，不需要為了 Jaspr 大改或強拆純 Dart 核心。
+目前 ec_transition_flutter 的核心抽象邊界是正確的，不需要為了 Jaspr 大改或強拆純 Dart 核心。
 「效果規格 (EcTransition)」與「動畫驅動 / 狀態生命週期 (Animation<double>、EcAnimatedTransition、EcDrawer 等)」已經切得很乾淨，這個分層可以直接沿用到未來的 ec_transition_jaspr。
 
 以下整理三個值得留意的邊界細節，供之後維護與設計 Jaspr 版本時參考：

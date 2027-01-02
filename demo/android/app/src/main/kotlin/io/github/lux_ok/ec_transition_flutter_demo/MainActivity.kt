@@ -1,4 +1,4 @@
-package io.github.lux_ok.flutter_ec_transition_demo
+package io.github.lux_ok.ec_transition_flutter_demo
 
 import io.flutter.embedding.android.FlutterActivity
 

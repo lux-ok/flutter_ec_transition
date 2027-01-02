@@ -1,9 +1,9 @@
-name: flutter_ec_transition
+name: ec_transition_flutter
 description: "High-performance, zero-rebuild declarative widget transitions, cross-fade switchers, and page routes for Flutter."
-version: 0.8.1
-homepage: https://lux-ok.github.io/flutter_ec_transition/
-repository: https://github.com/lux-ok/flutter_ec_transition
-issue_tracker: https://github.com/lux-ok/flutter_ec_transition/issues
+version: 0.8.2
+homepage: https://lux-ok.github.io/ec_transition_flutter/
+repository: https://github.com/lux-ok/ec_transition_flutter
+issue_tracker: https://github.com/lux-ok/ec_transition_flutter/issues
 topics:
   - transition
   - animation

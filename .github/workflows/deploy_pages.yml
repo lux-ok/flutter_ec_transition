@@ -54,7 +54,7 @@ jobs:
 
       - name: Build web demo
         working-directory: demo
-        run: flutter build web --release --pwa-strategy=none --base-href "/flutter_ec_transition/"
+        run: flutter build web --release --pwa-strategy=none --base-href "/ec_transition_flutter/"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

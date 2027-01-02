@@ -1,12 +1,12 @@
+import 'package:ec_transition_flutter/ec_transition_flutter.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_ec_transition/flutter_ec_transition.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const EcTransitionDemoApp());
 }
 
-/// Interactive gallery app for `flutter_ec_transition`.
+/// Interactive gallery app for `ec_transition_flutter`.
 class EcTransitionDemoApp extends StatefulWidget {
   const EcTransitionDemoApp({super.key});
 
@@ -27,7 +27,7 @@ class _EcTransitionDemoAppState extends State<EcTransitionDemoApp> {
   Widget build(BuildContext context) {
     final seed = const Color(0xFF4F46E5);
     return MaterialApp(
-      title: 'flutter_ec_transition Demo',
+      title: 'ec_transition_flutter Demo',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: ThemeData(
@@ -66,7 +66,7 @@ class _DemoHomePageState extends State<_DemoHomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('flutter_ec_transition'),
+        title: const Text('ec_transition_flutter'),
         centerTitle: false,
         actions: [
           IconButton(

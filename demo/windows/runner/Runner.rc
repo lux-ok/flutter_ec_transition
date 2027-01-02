@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "io.github.lux_ok" "\0"
-            VALUE "FileDescription", "flutter_ec_transition_demo" "\0"
+            VALUE "FileDescription", "ec_transition_flutter_demo" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "flutter_ec_transition_demo" "\0"
+            VALUE "InternalName", "ec_transition_flutter_demo" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 io.github.lux_ok. All rights reserved." "\0"
-            VALUE "OriginalFilename", "flutter_ec_transition_demo.exe" "\0"
-            VALUE "ProductName", "flutter_ec_transition_demo" "\0"
+            VALUE "OriginalFilename", "ec_transition_flutter_demo.exe" "\0"
+            VALUE "ProductName", "ec_transition_flutter_demo" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

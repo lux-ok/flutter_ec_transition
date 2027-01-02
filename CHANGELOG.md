@@ -1,3 +1,7 @@
+## 0.8.2
+
+* **Breaking change**: Renamed package and repository from `flutter_ec_transition` to `ec_transition_flutter` (`package:ec_transition_flutter/ec_transition_flutter.dart`), including example, demo app, 6-platform runners, documentation, and GitHub Pages / CI workflows.
+
 ## 0.8.1
 
 * Added `EcTransition.shatter(...)` and `EcShatterShape` (`square`, `triangle`, `shard`) — a snapshot-based fragment transition (`OffsetLayer.toImageSync` + single `Canvas.drawVertices` call) with varying fragment speed, directional stagger, rotation, per-piece scale depth (`minScale`–`maxScale`), and optional `scrimColor` (`BlendMode.srcATop` fragment tint with subtle facet shading for same-background routes). Disposes GPU snapshot memory immediately at rest, detach, and dispose, with a clean opacity fallback for non-rasterizable children.

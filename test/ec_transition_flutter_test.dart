@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:ec_transition_flutter/ec_transition_flutter.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_ec_transition/flutter_ec_transition.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _BuildCounter extends StatelessWidget {

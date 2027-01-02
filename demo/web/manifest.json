@@ -1,11 +1,11 @@
 {
-    "name": "flutter_ec_transition Demo",
+    "name": "ec_transition_flutter Demo",
     "short_name": "EcTransition",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Interactive gallery demo for flutter_ec_transition.",
+    "description": "Interactive gallery demo for ec_transition_flutter.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

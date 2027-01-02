@@ -1,4 +1,4 @@
-# flutter_ec_transition TODO (0.8.1 Resolved)
+# ec_transition_flutter TODO (0.8.1 Resolved)
 
 > 本檔案已列於 `.pubignore`，不會打包至 pub.dev。
 

@@ -1,4 +1,4 @@
-// flutter_ec_transition.dart
+// ec_transition_flutter.dart
 
 library;
 

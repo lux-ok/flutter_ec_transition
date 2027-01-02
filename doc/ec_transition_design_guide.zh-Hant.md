@@ -45,7 +45,7 @@
 
 ## 5. 依賴邊界、Demo、文件與測試
 
-- **依賴邊界**：核心套件（`lib/flutter_ec_transition.dart`、`lib/src/**`）僅允許依賴 Dart SDK 與 Flutter `foundation` / `rendering` / `widgets` 層，嚴禁引入任何第三方套件、`package:material_ui/material_ui.dart` 或 `package:flutter/material.dart`。只有 `example/` 與 `demo/` 可引入 `package:material_ui/material_ui.dart`。
+- **依賴邊界**：核心套件（`lib/ec_transition_flutter.dart`、`lib/src/**`）僅允許依賴 Dart SDK 與 Flutter `foundation` / `rendering` / `widgets` 層，嚴禁引入任何第三方套件、`package:material_ui/material_ui.dart` 或 `package:flutter/material.dart`。只有 `example/` 與 `demo/` 可引入 `package:material_ui/material_ui.dart`。
 - **互動 Demo**：`example/` 維持精簡的 `pub.dev` 最小範例（不含平台 runner）；完整 6 平台互動展示放在 `demo/`（自動部署至 GitHub Pages）。
 - **Dartdoc 與安全 `const` 斷言**：所有公開類別、typedef、factory 與參數皆須撰寫 `///` 文件（含預設值與有效範圍），建構子 `assert` 須保持 `const` 相容。
 - **必備測試**：每個新增或修改的轉場須包含純 `widgets` 測試，涵蓋：

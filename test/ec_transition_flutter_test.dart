@@ -2015,4 +2015,538 @@ void main() {
       },
     );
   });
+
+  group('EcTransitionSwitcher', () {
+    testWidgets(
+      'switches on transitionKey, ignores same-key updates, and falls back to child.key/runtimeType',
+      (tester) async {
+        var ends = 0;
+        final config = ValueNotifier<_SwitcherCase>(
+          const _SwitcherCase(
+            transitionKey: '/home',
+            child: Text('HOME'),
+            duration: Duration(milliseconds: 100),
+          ),
+        );
+        addTearDown(config.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<_SwitcherCase>(
+              valueListenable: config,
+              builder: (_, c, _) => EcTransitionSwitcher(
+                transitionKey: c.transitionKey,
+                transition: c.transition,
+                secondaryTransition: c.secondaryTransition,
+                direction: c.direction,
+                oppositeSecondaryDirection: c.oppositeSecondaryDirection,
+                reverse: c.reverse,
+                duration: c.duration,
+                reverseDuration: c.reverseDuration,
+                curve: c.curve,
+                reverseCurve: c.reverseCurve,
+                onEnd: () => ends++,
+                child: c.child,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('HOME'), findsOneWidget);
+        expect(ends, 0);
+
+        // Same transitionKey updates in place without re-animating or firing onEnd.
+        config.value = const _SwitcherCase(
+          transitionKey: '/home',
+          child: Text('HOME_UPDATED'),
+          duration: Duration(milliseconds: 100),
+        );
+        await tester.pump();
+        expect(find.text('HOME'), findsNothing);
+        expect(find.text('HOME_UPDATED'), findsOneWidget);
+        expect(ends, 0);
+
+        // New transitionKey triggers switch.
+        config.value = const _SwitcherCase(
+          transitionKey: '/detail',
+          child: Text('DETAIL'),
+          duration: Duration(milliseconds: 100),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('HOME_UPDATED'), findsOneWidget);
+        expect(find.text('DETAIL'), findsOneWidget);
+        expect(ends, 0);
+
+        await tester.pumpAndSettle();
+        expect(find.text('HOME_UPDATED'), findsNothing);
+        expect(find.text('DETAIL'), findsOneWidget);
+        expect(ends, 1);
+
+        // Null transitionKey fallback: same type + key -> no transition.
+        var fallbackEnds = 0;
+        final fallbackChild = ValueNotifier<Widget>(
+          const Text('K1_A', key: ValueKey('k1')),
+        );
+        addTearDown(fallbackChild.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<Widget>(
+              valueListenable: fallbackChild,
+              builder: (_, child, _) => EcTransitionSwitcher(
+                duration: const Duration(milliseconds: 80),
+                onEnd: () => fallbackEnds++,
+                child: child,
+              ),
+            ),
+          ),
+        );
+
+        fallbackChild.value = const Text('K1_B', key: ValueKey('k1'));
+        await tester.pump();
+        expect(find.text('K1_A'), findsNothing);
+        expect(find.text('K1_B'), findsOneWidget);
+        expect(fallbackEnds, 0);
+
+        // Different key -> switches.
+        fallbackChild.value = const Text('K2', key: ValueKey('k2'));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text('K2'), findsOneWidget);
+        expect(fallbackEnds, 1);
+
+        // Same key, different runtimeType -> switches.
+        fallbackChild.value = const SizedBox(
+          key: ValueKey('k2'),
+          child: Text('TYPE_CHANGE'),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text('TYPE_CHANGE'), findsOneWidget);
+        expect(fallbackEnds, 2);
+      },
+    );
+
+    testWidgets(
+      'forward switch preserves z-order, secondaryTransition, zero rebuilds, pointer isolation, and zero resting compositing',
+      (tester) async {
+        var aBuilds = 0;
+        var bBuilds = 0;
+        var aTaps = 0;
+        var bTaps = 0;
+        var ends = 0;
+        final aKey = GlobalKey();
+        final bKey = GlobalKey();
+
+        final childA = _BuildCounter(
+          onBuild: () => aBuilds++,
+          child: GestureDetector(
+            key: aKey,
+            behavior: .opaque,
+            onTap: () => aTaps++,
+            child: const SizedBox(width: 200, height: 100, child: Text('A')),
+          ),
+        );
+        final childB = _BuildCounter(
+          onBuild: () => bBuilds++,
+          child: GestureDetector(
+            key: bKey,
+            behavior: .opaque,
+            onTap: () => bTaps++,
+            child: const SizedBox(width: 200, height: 100, child: Text('B')),
+          ),
+        );
+
+        final current = ValueNotifier<String>('a');
+        addTearDown(current.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<String>(
+              valueListenable: current,
+              builder: (_, key, _) => EcTransitionSwitcher(
+                transitionKey: key,
+                transition: const EcTransition.slide(),
+                secondaryTransition: const EcTransition.slide(
+                  translateFactor: 0.3,
+                ),
+                direction: .right,
+                curve: Curves.linear,
+                duration: const Duration(milliseconds: 200),
+                onEnd: () => ends++,
+                child: key == 'a' ? childA : childB,
+              ),
+            ),
+          ),
+        );
+        expect(aBuilds, 1);
+
+        current.value = 'b';
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // Forward z-order: [outgoing(A), current(B)]
+        final stack = tester.widget<Stack>(find.byType(Stack));
+        expect(stack.children.length, 2);
+        expect(tester.getTopLeft(find.byKey(aKey)).dx, closeTo(-30.0, 0.5));
+        expect(tester.getTopLeft(find.byKey(bKey)).dx, closeTo(100.0, 0.5));
+        expect(aBuilds, 1);
+        expect(bBuilds, 1);
+        expect(ends, 0);
+
+        // Tap hits current B, never outgoing A.
+        await tester.tapAt(const Offset(150, 50));
+        expect(aTaps, 0);
+        expect(bTaps, 1);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(aKey), findsNothing);
+        expect(tester.getTopLeft(find.byKey(bKey)).dx, closeTo(0.0, 0.1));
+        expect(ends, 1);
+        expect(bBuilds, 1);
+
+        // Verify zero resting compositing between child B and RenderStack.
+        final stackRo = tester.renderObject(find.byType(Stack));
+        RenderObject? node = tester.renderObject(find.byKey(bKey));
+        while (node != null && node != stackRo) {
+          expect(
+            // ignore: invalid_use_of_protected_member
+            node.alwaysNeedsCompositing,
+            isFalse,
+            reason: '${node.runtimeType} should not force compositing at rest',
+          );
+          node = node.parent;
+        }
+      },
+    );
+
+    testWidgets(
+      'secondaryTransition supports null fallback, none, and oppositeSecondaryDirection=false',
+      (tester) async {
+        final aKey = GlobalKey();
+        final bKey = GlobalKey();
+        final config = ValueNotifier<_SwitcherCase>(
+          _SwitcherCase(
+            transitionKey: '1',
+            transition: const EcTransition.slide(),
+            direction: .right,
+            curve: Curves.linear,
+            duration: const Duration(milliseconds: 200),
+            child: SizedBox(key: aKey, width: 200, height: 100),
+          ),
+        );
+        addTearDown(config.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<_SwitcherCase>(
+              valueListenable: config,
+              builder: (_, c, _) => EcTransitionSwitcher(
+                transitionKey: c.transitionKey,
+                transition: c.transition,
+                secondaryTransition: c.secondaryTransition,
+                direction: c.direction,
+                oppositeSecondaryDirection: c.oppositeSecondaryDirection,
+                curve: c.curve,
+                duration: c.duration,
+                child: c.child,
+              ),
+            ),
+          ),
+        );
+
+        // null fallback mirrors slide with flipped direction.
+        config.value = _SwitcherCase(
+          transitionKey: '2',
+          transition: const EcTransition.slide(),
+          direction: .right,
+          curve: Curves.linear,
+          duration: const Duration(milliseconds: 200),
+          child: SizedBox(key: bKey, width: 200, height: 100),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(find.byKey(aKey)).dx, closeTo(-100.0, 0.5));
+        expect(tester.getTopLeft(find.byKey(bKey)).dx, closeTo(100.0, 0.5));
+        await tester.pumpAndSettle();
+
+        // EcTransition.none() keeps outgoing stationary.
+        final cKey = GlobalKey();
+        config.value = _SwitcherCase(
+          transitionKey: '3',
+          transition: const EcTransition.slide(),
+          secondaryTransition: const EcTransition.none(),
+          direction: .right,
+          curve: Curves.linear,
+          duration: const Duration(milliseconds: 200),
+          child: SizedBox(key: cKey, width: 200, height: 100),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(find.byKey(bKey)).dx, closeTo(0.0, 0.1));
+        expect(tester.getTopLeft(find.byKey(cKey)).dx, closeTo(100.0, 0.5));
+        await tester.pumpAndSettle();
+
+        // oppositeSecondaryDirection: false shares direction (.right).
+        final dKey = GlobalKey();
+        config.value = _SwitcherCase(
+          transitionKey: '4',
+          transition: const EcTransition.slide(),
+          secondaryTransition: const EcTransition.slide(translateFactor: 0.4),
+          direction: .right,
+          oppositeSecondaryDirection: false,
+          curve: Curves.linear,
+          duration: const Duration(milliseconds: 200),
+          child: SizedBox(key: dKey, width: 200, height: 100),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(find.byKey(cKey)).dx, closeTo(40.0, 0.5));
+        expect(tester.getTopLeft(find.byKey(dKey)).dx, closeTo(100.0, 0.5));
+      },
+    );
+
+    testWidgets(
+      'reverse switch flips z-order, uses reverseDuration/reverseCurve, routes taps through outgoing, and preserves State',
+      (tester) async {
+        var inits = 0;
+        var outgoingTaps = 0;
+        var currentTaps = 0;
+        final outBoxKey = GlobalKey();
+        final curBoxKey = GlobalKey();
+
+        final config = ValueNotifier<_SwitcherCase>(
+          _SwitcherCase(
+            transitionKey: 'detail',
+            transition: const EcTransition.slide(),
+            secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+            direction: .right,
+            duration: const Duration(milliseconds: 100),
+            reverseDuration: const Duration(milliseconds: 400),
+            curve: Curves.linear,
+            reverseCurve: Curves.easeInCubic,
+            child: GestureDetector(
+              key: outBoxKey,
+              behavior: .opaque,
+              onTap: () => outgoingTaps++,
+              child: const SizedBox(
+                width: 200,
+                height: 100,
+                child: Text('DETAIL'),
+              ),
+            ),
+          ),
+        );
+        addTearDown(config.dispose);
+
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<_SwitcherCase>(
+              valueListenable: config,
+              builder: (_, c, _) => EcTransitionSwitcher(
+                transitionKey: c.transitionKey,
+                transition: c.transition,
+                secondaryTransition: c.secondaryTransition,
+                direction: c.direction,
+                reverse: c.reverse,
+                duration: c.duration,
+                reverseDuration: c.reverseDuration,
+                curve: c.curve,
+                reverseCurve: c.reverseCurve,
+                child: c.child,
+              ),
+            ),
+          ),
+        );
+
+        config.value = _SwitcherCase(
+          transitionKey: 'prev',
+          transition: const EcTransition.slide(),
+          secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+          direction: .right,
+          reverse: true,
+          duration: const Duration(milliseconds: 100),
+          reverseDuration: const Duration(milliseconds: 400),
+          curve: Curves.linear,
+          reverseCurve: Curves.easeInCubic,
+          child: GestureDetector(
+            key: curBoxKey,
+            behavior: .opaque,
+            onTap: () => currentTaps++,
+            child: SizedBox(
+              width: 200,
+              height: 100,
+              child: _StatefulProbe(onInitState: () => inits++),
+            ),
+          ),
+        );
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final t = Curves.easeInCubic.transform(0.5);
+        expect(
+          tester.getTopLeft(find.byKey(curBoxKey)).dx,
+          closeTo(-(1.0 - t) * 60.0, 0.5),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(outBoxKey)).dx,
+          closeTo(t * 200.0, 0.5),
+        );
+
+        // Reverse z-order: [current, outgoing] — outgoing is painted last (on top).
+        final stack = tester.widget<Stack>(find.byType(Stack));
+        expect(stack.children.length, 2);
+        final topSlot = stack.children.last as KeyedSubtree;
+        final bottomSlot = stack.children.first as KeyedSubtree;
+        expect(topSlot.key, isNot(bottomSlot.key));
+        final outSlotKey = tester
+            .widget<KeyedSubtree>(
+              find
+                  .ancestor(
+                    of: find.byKey(outBoxKey),
+                    matching: find.byType(KeyedSubtree),
+                  )
+                  .first,
+            )
+            .key;
+        expect(topSlot.key, outSlotKey);
+
+        // Taps on overlapping area pass through outgoing to current underneath.
+        await tester.tapAt(const Offset(50, 50));
+        expect(outgoingTaps, 0);
+        expect(currentTaps, 1);
+
+        // State preserved across active -> settled without GlobalKey.
+        await tester.pumpAndSettle();
+        expect(inits, 1);
+        expect(find.text('COUNT:42'), findsOneWidget);
+      },
+    );
+
+    testWidgets('handles mid-flight interruption A -> B -> C', (tester) async {
+      final events = <String>[];
+      final childA = _LifecycleProbe(label: 'A', events: events);
+      final childB = _LifecycleProbe(label: 'B', events: events);
+      final childC = _LifecycleProbe(label: 'C', events: events);
+
+      final current = ValueNotifier<String>('a');
+      addTearDown(current.dispose);
+
+      await tester.pumpWidget(
+        wrap(
+          ValueListenableBuilder<String>(
+            valueListenable: current,
+            builder: (_, key, _) => EcTransitionSwitcher(
+              transitionKey: key,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.linear,
+              child: switch (key) {
+                'a' => childA,
+                'b' => childB,
+                _ => childC,
+              },
+            ),
+          ),
+        ),
+      );
+      expect(events, ['init:A']);
+
+      current.value = 'b';
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(events, ['init:A', 'init:B']);
+
+      current.value = 'c';
+      await tester.pump();
+      expect(events, ['init:A', 'init:B', 'init:C', 'dispose:A']);
+
+      await tester.pumpAndSettle();
+      expect(events, ['init:A', 'init:B', 'init:C', 'dispose:A', 'dispose:B']);
+    });
+
+    testWidgets(
+      'settles synchronously with Duration.zero without framework assertions',
+      (tester) async {
+        var zeroEnds = 0;
+        final zeroKey = ValueNotifier<String>('x');
+        addTearDown(zeroKey.dispose);
+        await tester.pumpWidget(
+          wrap(
+            ValueListenableBuilder<String>(
+              valueListenable: zeroKey,
+              builder: (_, key, _) => EcTransitionSwitcher(
+                transitionKey: key,
+                duration: Duration.zero,
+                onEnd: () => zeroEnds++,
+                child: Text(key),
+              ),
+            ),
+          ),
+        );
+        zeroKey.value = 'y';
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text('x'), findsNothing);
+        expect(find.text('y'), findsOneWidget);
+        expect(zeroEnds, 1);
+      },
+    );
+  });
+}
+
+class _SwitcherCase {
+  const _SwitcherCase({
+    this.transitionKey,
+    required this.child,
+    this.transition = const EcTransition.fade(),
+    this.secondaryTransition,
+    this.direction = .right,
+    this.oppositeSecondaryDirection = true,
+    this.reverse = false,
+    this.duration = const Duration(milliseconds: 300),
+    this.reverseDuration,
+    this.curve = Curves.easeOutCubic,
+    this.reverseCurve,
+  });
+
+  final Object? transitionKey;
+  final Widget child;
+  final EcTransition transition;
+  final EcTransition? secondaryTransition;
+  final AxisDirection direction;
+  final bool oppositeSecondaryDirection;
+  final bool reverse;
+  final Duration duration;
+  final Duration? reverseDuration;
+  final Curve curve;
+  final Curve? reverseCurve;
+}
+
+class _LifecycleProbe extends StatefulWidget {
+  const _LifecycleProbe({required this.label, required this.events});
+
+  final String label;
+  final List<String> events;
+
+  @override
+  State<_LifecycleProbe> createState() => _LifecycleProbeState();
+}
+
+class _LifecycleProbeState extends State<_LifecycleProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.events.add('init:${widget.label}');
+  }
+
+  @override
+  void dispose() {
+    widget.events.add('dispose:${widget.label}');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(widget.label);
 }

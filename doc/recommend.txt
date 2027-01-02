@@ -1,42 +1,140 @@
-ec_transition_flutter 架構邊界建議筆記
-========================================
+ec_transition_flutter 演進建議與正交設計路線圖
+==============================================
 
-總結
-----
-目前 ec_transition_flutter 的核心抽象邊界是正確的，不需要為了 Jaspr 大改或強拆純 Dart 核心。
-「效果規格 (EcTransition)」與「動畫驅動 / 狀態生命週期 (Animation<double>、EcAnimatedTransition、EcDrawer 等)」已經切得很乾淨，這個分層可以直接沿用到未來的 ec_transition_jaspr。
+> 更新背景：先在 Flutter 版（ec_transition_flutter）驗證實作，再對稱同步到
+> Jaspr Web 版（ec_transition_jaspr）。原本的跨框架架構邊界結論已落實
+> （Flutter 與 Jaspr 各自獨立實作、不強拆純 Dart 共用庫），以下改聚焦於
+> 效果覆蓋率、無障礙支援、配方層與 README 文件表達策略。
 
-以下整理三個值得留意的邊界細節，供之後維護與設計 Jaspr 版本時參考：
+一、定位與核心優勢：為何堅持「正交原語 × 組合」
+------------------------------------------------
+市面上號稱 180+ / 384 套轉場的套件（如 transit_kit），本質多半不是 180 種
+獨立演算法，而是把「效果 × 方向 × 淡入 × 縮放 × 角度 × 曲線」展開成大量
+獨立 enum 名稱。例如：
+- Blur 類（blurFadeIn / blurFadeOut / blurSlideRight / blurSlideUp / blurScale）
+  → 在本架構中全部收斂為單一 `EcTransition.blur`
+- Rotation 類（rotate / rotateScale / rotateFade / rotateSlide / halfRotate / quarterTurn）
+  → 在本架構中全部收斂為單一 `EcTransition.rotate`
+- Zoom 類（zoomFade / zoomInSlide / zoomOutSlide / zoomBounce）
+  → 在本架構中全部收斂為單一 `EcTransition.float` + `curve`
 
-1. 規格 (Data) 與渲染 (build) 合在同一個類別
---------------------------------------------
-- 現況：EcTransition 同時是 const 設定物件，也自帶 Widget build(...) 方法。
-- 評價：在 Flutter 套件裡這是優點，呼叫端最直覺、零樣板碼（類似 Flutter 內建的 Decoration）。
-- 建議：Flutter 版維持現狀即可。因為過渡參數本身很輕，沒必要像 ec_sim_dart 那樣硬拆純 Dart 共用庫；Jaspr 版直接獨立實作對齊的 EcTransition（對外回傳 Component，內部計算 CSS Styles）。
+現有 17 個正交原語透過「方向 × 連續參數 × 曲線 × `compose`」，實際已覆蓋
+常見轉場庫約 80%–85% 的視覺效果，並同時擁有難以取代的工程優勢：
+1. 統一抽象：同一套 `const EcTransition` 規格同時驅動 1:1 手勢拖曳
+   （例如 ec_layout_flutter）、`EcAnimatedTransition`、`EcTransitionCrossFade`、
+   `EcTransitionSwitcher`、`EcTransitionPageRoute` 與 `EcTransitionPage`。
+2. 零重建與靜止零開銷：Flutter 端直寫 `RenderProxyBox`，動畫期間零逐幀
+   widget rebuild；靜止期（`value == 1.0`）清除所有 `LayerHandle` 並短路
+   `alwaysNeedsCompositing == false`，同時具備 relayout-safe hit-test 與
+   過衝曲線安全性。
+3. 依賴極純淨：Flutter 核心僅依賴純 `widgets` 層（零第三方依賴、不綁
+   Material 或 `go_router`）；Jaspr 核心亦零 `jaspr_router` / Tailwind 依賴，
+   且 SSR 安全。
+4. 跨端對稱：Flutter 與 Jaspr 共享相同的概念模型、參數語義與高階殼名稱，
+   大幅降低跨專案心智負擔。
 
-2. 實例 .build(...) 與 static buildXxx(...) 雙軌並存
-----------------------------------------------------
-- 現況：EcTransition 除了 const factory 實例 API，還提供一整組 static Widget buildSlide / buildFloat 等靜態方法。
-- 注意點：
-  (1) API 面積放大一倍，維護成本增加。
-  (2) 兩者有個細微行為差異：實例 .build(context: ...) 會依 Directionality 解析 RTL 的 AlignmentDirectional；static buildXxx 不收 context，固定走 LTR。
-- 建議：
-  - Flutter 版為了向後相容可先保留（未來若有大版本重整再考慮精簡或統一）。
-  - 之後做 ec_transition_jaspr 時，不要複製 static buildXxx 這組靜態方法，只保留「EcTransition 實例 + Component（EcAnimatedTransition / EcTransitionCrossFade）」單一入口會更乾淨。
+二、Flutter 優先實作路線圖（依優先順序）
+----------------------------------------
+補齊以下 3–4 個真正正交的維度即可覆蓋約 95%+ 的常見轉場，且絕大多數可對稱
+同步回 ec_transition_jaspr。所有新增與修改皆須遵守
+`doc/ec_transition_design_guide.zh-Hant.md`（零逐幀 rebuild、靜止零合成、
+過衝安全、無 `GlobalKey` 保留 `State`、完整測試）。
 
-3. 平台專屬型別與路由層邊界
----------------------------
-- 現況：部分 preset 使用了 Flutter 原生型別（AlignmentGeometry、Axis、ui.TileMode、Color），套件內也包含 EcTransitionPage / EcTransitionPageRoute，且 shatter 依賴 PictureRecorder + drawVertices。
-- 建議：
-  - Flutter 版維持這些原生型別與路由整合，對 Flutter 使用者最道地。
-  - Jaspr 版（ec_transition_jaspr）只搬第 1 層（EcTransition 效果）與第 2 層（EcAnimatedTransition / EcTransitionCrossFade），並支援 visible 與 progress (0.0~1.0) 兩種驅動方式以配合 EcDrawer 拖曳。
-  - shatter 與 Page/PageRoute 列為 Flutter 限定；其餘參數改用 Jaspr / Web 原生型別即可。
+[P0] 無障礙減弱動態（Reduced Motion）
+- 目的：提升生產環境與專業度，補足與現代 UI / Web 動畫套件的關鍵差距。
+- Flutter 實作方向：
+  - 在高階殼組件（`EcAnimatedTransition`、`EcTransitionCrossFade`、
+    `EcTransitionSwitcher`、`EcTransitionPageRoute`、`EcTransitionPage`）
+    提供可選開關（例如預設跟隨 `MediaQuery.maybeDisableAnimationsOf(context)`），
+    開啟減弱動態時自動改用無位移／短暫淡入或直接切換至目標狀態。
+  - 維持核心 `EcTransition.build(...)` 為純粹確定性幾何映射，不偷偷吞掉手勢
+    拖曳進度。
+- 未來 Jaspr 同步：偵測 `prefers-reduced-motion: reduce`（須以 `kIsWeb`
+  保護，SSR 維持靜止輸出）。
 
-補充：把 Flutter 相關部分抽成 extension 能不能解決跨框架共用？
---------------------------------------------------------------
-- 單看語法「可以」：把 build() 移出 EcTransition，改成 `extension EcTransitionFlutter on EcTransition`（搭配 sealed class 的 switch 窮舉檢查），語法上很漂亮。
-- 但實務上「不能靠這招就變純 Dart 共用」，原因有三：
-  (1) 建構子參數本身還綁著 Flutter 型別（AlignmentGeometry、Axis、ui.TileMode、Color），不換掉就無法脫離 package:flutter；全換成自訂純 Dart 型別又會讓 Flutter 端每次使用都要多一層轉換，體驗變差。
-  (2) EcTransition.custom(...) 的 builder callback 綁定 BuildContext / Animation / Widget，與 Jaspr 的 Component / progress 不相容。
-  (3) 抽離 build() 後，純 Dart 端只剩下 18 個存數值的輕量 data class，共用收益極低，卻多了跨套件維護成本。
-- 結論：不建議為了跨框架而把 Flutter 版硬拆成純 Dart + extension；維持 Flutter 版獨立、未來做對稱 API 的 ec_transition_jaspr 還是最省心且體驗最好的做法。
+[P1] 時間子區間原語：EcTransition.interval(begin, end, transition)
+- 目的：只需一個正交原語，即可解鎖所有「多階段／兩段式」轉場（例如 Material
+  `fadeThrough` 先淡出再縮放淡入、先模糊再位移、先縮放再旋轉等幾十種編排），
+  搭配 `compose` 威力最大。
+- Flutter 實作方向：
+  - 實作輕量代理 `Animation<double>`（或直接複用 `Interval` 區間重映射數學，
+    注意邊界夾緊與 `0.0 <= begin < end <= 1.0` 的 `const` 斷言），確保
+    `progress == 1.0` 時仍能觸發內層原語的靜止短路與 `LayerHandle` 清除。
+  - 保持單一子樹槽位與零逐幀 widget rebuild，並在 `dispose()` 正確解除監聽。
+  - 補齊 `==` / `hashCode`、`static buildInterval`（若維持雙軌慣例）與完整測試。
+- 未來 Jaspr 同步：以純 Dart 區間重映射函式（約 15 行）將 `progress` 映射至
+  `[0.0, 1.0]` 後交給內層 `transition.build(...)`，可 100% 對稱移植。
+
+[P2] 幾何裁切原語（多邊形／對角斜切／百葉窗揭露）
+- 目的：目前已有矩形（`wipe` / `curtain`）、圓形（`circularReveal`）與
+  膠囊（`pillReveal`）；補齊對角斜切、菱形或百葉窗揭露後，即可涵蓋絕大多數
+  幾何 Reveal 特效。
+- Flutter 實作方向：
+  - 建議先確認正交設計：以單一可調參數的原語表達（避免替菱形、對角、三角
+    各自開重複建構子），例如幾何形狀／斜切角／條紋數。
+  - 渲染層採用 `ClipPath` + 快取 `Path`（僅在尺寸或進度變化時重建）、支援
+    `clipOverflow >= 0.0`（避免陰影硬切）、夾緊過衝數值於 `[0.0, 1.0]`，並實作
+    relayout-safe 的精準 hit-test。
+- 未來 Jaspr 同步：對應輸出 CSS `clip-path: polygon(...)`（百葉窗可用多段
+  `linear-gradient` mask 或 `polygon` 條帶），靜止期輸出 `styles: null`。
+
+[P3] 精選純 `const` 配方表（可選 `EcTransitionPresets`）
+- 目的：兼顧「核心正交純淨」與「使用者一行挑選開箱即用命名」的便利性。
+- 實作方向：
+  - **不要**在 `EcTransition` 類別上新增別名 factory。
+  - 可選擇獨立新增 `EcTransitionPresets`（或類似命名），內部全部只是既有
+    正交原語、`compose` 與 `interval` 的純 `const` 靜態欄位（零額外運行時
+    開銷與零維護負擔），例如：
+    - `fadeThrough`（搭配 `interval`）
+    - `zoomFade`
+    - `cardFlip`
+    - `cubeFace`
+    - `surfaceTilt`
+    - `blurZoom`
+    - `parallaxWipe`
+    - `diagonalWipe`（P2 完成後）
+  - 亦可在 `demo/` 直接引用此配方表，確保文件與展示一致。
+- 未來 Jaspr 同步：除 `shatter` 等 Flutter 限定效果外，其餘配方可直接對稱複製。
+
+[P4] 移植回 Jaspr 時補齊非貝茲數學曲線
+- 現況：Flutter SDK 已內建 `Curves.elasticOut` / `Curves.bounceOut` 等非貝茲
+  曲線，但 `ec_transition_jaspr` 的 `EcTransitionCurve` 目前只有線性與三次貝茲。
+- 建議：待 P0–P3 回同步 Jaspr 時，在 `EcTransitionCurve` 補上純數學實作的
+  `elasticOut`、`bounceOut`（約 20 行，含 `flipped` 與等值性測試），解鎖所有
+  彈跳與果凍感預設。
+
+三、明確架構邊界（不納入核心的項目）
+------------------------------------
+1. 拒絕別名 enum 爆炸：不為了追逐「180+ / 384 套」數字而在核心增加重複建構子，
+   否則會拉高維護成本並讓 API 難以檢索（亦違反設計指南正交原則）。
+2. 不強塞物理彈簧與多段編舞引擎：彈簧動量延續、多軌時間軸交錯屬於 `motor` /
+   `simple_animations` 的範疇；本庫只需保持接收 `Animation<double>` 的純淨介面，
+   使用者可直接將 `motor` 的 `animationOf(track)` 接進 `EcTransition.build`。
+3. 不納入跨容器共享元素形變（`OpenContainer` / FLIP）：本庫專注於單節點與
+   同格雙槽轉場。
+4. 雙半對開／摺紙（Split / Origami）與 Glitch 色差：需要複製子樹或離屏多重
+   採樣，實務使用頻率低且跨端成本高，不列為核心原語；特殊需求由
+   `EcTransition.custom(...)` 或 Flutter 專屬視覺特效承接。
+
+四、README 文件強化提醒（待同步更新 Flutter 與 Jaspr 兩邊 README）
+-------------------------------------------------------------------
+之後實作 P0–P3 並更新版本時，請務必一併調整 **ec_transition_flutter** 與
+**ec_transition_jaspr** 兩個倉庫的 `README.md`，明確強調「**正交組合**」的好處：
+
+1. 在開頭價值主張與「Available Transitions」區塊點出對比：
+   - 避免只寫「17 個／16 個效果」，否則讀者容易單看數字誤以為效果比「號稱
+     180+ 套」的列舉型套件少。
+   - 建議直接用一句話破題：**以少數正交原語 × 4 方向 × 連續參數 × 曲線 ×
+     `compose`（與未來的 `interval`），可組合出數百種以上的轉場效果**，而且
+     API 精簡、零重複心智負擔。
+2. 放上具體的「一原語抵多預設」小對照表或簡短範例：
+   - 例如用 1 行註解展示 `EcTransition.blur` 如何同時涵蓋 blurFadeIn /
+     blurSlide / blurScale，`EcTransition.perspective` 如何同時涵蓋門軸、3D
+     立方體、3D 翻牌與俯仰傾斜，`EcTransition.compose` + `interval` 如何表達
+     兩段式轉場。
+3. 突顯與官方 Material Motion / 一般路由轉場包的差異：
+   - 強調「單一 `const EcTransition` 規格」可統一複用於 1:1 手勢拖曳、顯隱面板、
+     雙面翻牌、N 頁 `EcTransitionSwitcher`、PageRoute / `go_router` 以及
+     Jaspr Web。
+4. 若後續新增 `EcTransitionPresets` 與 Reduced Motion 支援，也同步於 README
+   補上精簡的「開箱即用配方」與「無障礙設定」小節。

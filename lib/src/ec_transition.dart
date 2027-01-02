@@ -14,6 +14,7 @@ part 'transitions/transform_3d_transitions.dart';
 part 'transitions/reveal_transitions.dart';
 part 'transitions/dynamic_transitions.dart';
 part 'transitions/shatter_transition.dart';
+part 'transitions/shatter3d_transition.dart';
 
 /// Fragment geometry used by [EcTransition.shatter].
 enum EcShatterShape {
@@ -319,6 +320,66 @@ sealed class EcTransition {
     Color? scrimColor,
     int seed,
   }) = _EcShatterTransition;
+
+  /// Wave-dissolving 3D Z-axis triangle shatter transition with automatic
+  /// surface-color/gradient sampling and studio facet lighting.
+  ///
+  /// Unlike [EcTransition.shatter] (which cuts a full-resolution bitmap
+  /// snapshot of text and widgets into 2D shards), `shatter3d` keeps intact
+  /// content sharp behind a dynamic clip mask while triangles along the wave
+  /// front rapidly solidify into the child's local sampled color (or an
+  /// explicit [color]/[secondaryColor] gradient) and launch in 3D space with
+  /// perspective projection, Z-depth sorting, backface shading, and specular
+  /// glint.
+  ///
+  /// Supports all 9 standard 2D origins (edges, corners, `Alignment.center`
+  /// radial burst) as well as arbitrary coordinates and RTL-aware
+  /// `AlignmentDirectional`.
+  ///
+  /// * [tileSize]: Approximate edge length of each triangle grid cell in
+  ///   logical pixels (`> 0.0`). Defaults to `44.0`.
+  /// * [scatter]: Maximum outward radial scatter distance in logical pixels
+  ///   (`>= 0.0`). Defaults to `110.0`.
+  /// * [depth]: Maximum Z-axis travel amplitude in logical pixels (`>= 0.0`).
+  ///   Defaults to `220.0`.
+  /// * [perspective]: Perspective strength (`1 / focalLength`, `>= 0.0`).
+  ///   Defaults to `0.0012`.
+  /// * [minScale] / [maxScale]: Range of per-piece target scales when
+  ///   dismissed (`0.0 <= minScale <= maxScale`). Defaults to `0.35` and `1.25`.
+  /// * [rotation]: Maximum per-piece 3D tumble rotation in degrees. Defaults to
+  ///   `160.0`.
+  /// * [stagger]: Fraction of animation duration spent staggering piece wave
+  ///   start times (`0.0` to `0.85`). Defaults to `0.50`.
+  /// * [solidifyRatio]: Fraction of each piece's local timeline spent
+  ///   cross-fading flush into its sampled color before detaching into 3D
+  ///   flight (`0.0` to `0.5`). Defaults to `0.18`.
+  /// * [translateFactor]: Directional drift multiplier. Defaults to `0.65`.
+  /// * [fadeStrength]: Fade intensity (`0.0` to `1.0`). Defaults to `1.0`.
+  /// * [clipOverflow]: Extra padding kept around the intact child bounds so
+  ///   overflowing shadows remain visible until detached (`>= 0.0`). Defaults
+  ///   to `48.0`.
+  /// * [color]: Optional explicit triangle base color. When `null`, captures a
+  ///   tiny synchronous snapshot to sample each triangle's smooth local color.
+  /// * [secondaryColor]: Optional gradient end color used when [color] is
+  ///   non-null.
+  /// * [seed]: Deterministic seed controlling triangle layout and 3D motion.
+  const factory EcTransition.shatter3d({
+    double tileSize,
+    double scatter,
+    double depth,
+    double perspective,
+    double minScale,
+    double maxScale,
+    double rotation,
+    double stagger,
+    double solidifyRatio,
+    double translateFactor,
+    double fadeStrength,
+    double clipOverflow,
+    Color? color,
+    Color? secondaryColor,
+    int seed,
+  }) = _EcShatter3dTransition;
 
   // ---------------------------------------------------------------------------
   // Instance API
@@ -757,6 +818,71 @@ sealed class EcTransition {
       seed: seed,
       distance: distance,
       devicePixelRatio: devicePixelRatio,
+      child: child,
+    );
+  }
+
+  /// Builds a wave-dissolving 3D Z-axis triangle shatter transition directly
+  /// from [animation].
+  static Widget buildShatter3d({
+    required Animation<double> animation,
+    required AlignmentGeometry origin,
+    double tileSize = 44.0,
+    double scatter = 110.0,
+    double depth = 220.0,
+    double perspective = 0.0012,
+    double minScale = 0.35,
+    double maxScale = 1.25,
+    double rotation = 160.0,
+    double stagger = 0.50,
+    double solidifyRatio = 0.18,
+    double translateFactor = 0.65,
+    double fadeStrength = 1.0,
+    double clipOverflow = 48.0,
+    Color? color,
+    Color? secondaryColor,
+    int seed = 0,
+    double? distance,
+    required Widget child,
+  }) {
+    assert(tileSize > 0.0, 'tileSize must be > 0.0.');
+    assert(scatter >= 0.0, 'scatter must be >= 0.0.');
+    assert(depth >= 0.0, 'depth must be >= 0.0.');
+    assert(perspective >= 0.0, 'perspective must be >= 0.0.');
+    assert(minScale >= 0.0, 'minScale must be >= 0.0.');
+    assert(maxScale >= minScale, 'maxScale must be >= minScale.');
+    assert(
+      stagger >= 0.0 && stagger <= 0.85,
+      'stagger must be between 0.0 and 0.85.',
+    );
+    assert(
+      solidifyRatio >= 0.0 && solidifyRatio <= 0.5,
+      'solidifyRatio must be between 0.0 and 0.5.',
+    );
+    assert(
+      fadeStrength >= 0.0 && fadeStrength <= 1.0,
+      'fadeStrength must be between 0.0 and 1.0.',
+    );
+    assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
+    return _EcShatter3dTransition._buildWidget(
+      animation: animation,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
+      tileSize: tileSize,
+      scatter: scatter,
+      depth: depth,
+      perspective: perspective,
+      minScale: minScale,
+      maxScale: maxScale,
+      rotation: rotation,
+      stagger: stagger,
+      solidifyRatio: solidifyRatio,
+      translateFactor: translateFactor,
+      fadeStrength: fadeStrength,
+      clipOverflow: clipOverflow,
+      color: color,
+      secondaryColor: secondaryColor,
+      seed: seed,
+      distance: distance,
       child: child,
     );
   }

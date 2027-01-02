@@ -131,6 +131,7 @@ enum _TransitionPreset {
   shatterSquare('Shatter: Square'),
   shatterTriangle('Shatter: Triangle'),
   shatterShard('Shatter: Shard'),
+  shatter3d('Shatter 3D'),
   composeBlurZoom('Compose: Blur + Zoom');
 
   const _TransitionPreset(this.label);
@@ -496,6 +497,8 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   double _maxScale = 1.35;
   double _rotation = 45.0;
   double _stagger = 0.45;
+  double _depth = 220.0;
+  double _solidifyRatio = 0.18;
   bool _shatterScrim = false;
 
   Color _shatterScrimColor(ColorScheme scheme) => scheme.onSurface.withValues(
@@ -611,6 +614,18 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           _stagger = 0.45;
           _translateFactor = 0.6;
           _clipOverflow = 32.0;
+          _fadeStrength = 1.0;
+        case .shatter3d:
+          _tileSize = 44.0;
+          _scatter = 110.0;
+          _depth = 220.0;
+          _minScale = 0.35;
+          _maxScale = 1.25;
+          _rotation = 160.0;
+          _stagger = 0.50;
+          _solidifyRatio = 0.18;
+          _translateFactor = 0.65;
+          _clipOverflow = 48.0;
           _fadeStrength = 1.0;
         case .composeBlurZoom:
           _sigma = 10.0;
@@ -783,6 +798,19 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           ? _shatterScrimColor(Theme.of(context).colorScheme)
           : null,
     ),
+    .shatter3d => EcTransition.shatter3d(
+      tileSize: _tileSize,
+      scatter: _scatter,
+      depth: _depth,
+      minScale: _minScale,
+      maxScale: _maxScale,
+      rotation: _rotation,
+      stagger: _stagger,
+      solidifyRatio: _solidifyRatio,
+      translateFactor: _translateFactor,
+      fadeStrength: _fadeStrength,
+      clipOverflow: _clipOverflow,
+    ),
     .composeBlurZoom => EcTransition.compose([
       EcTransition.blur(sigma: _sigma, fadeStrength: 0.0),
       EcTransition.float(
@@ -833,6 +861,8 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
         .shatterTriangle => 'triangle',
         _ => 'shard',
       }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},${_shatterScrim ? '\n  scrimColor: colorScheme.onSurface.withValues(alpha: 0.18),' : ''}\n)',
+    .shatter3d =>
+      'const EcTransition.shatter3d(\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  depth: ${_fmt(_depth)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  solidifyRatio: ${_fmt(_solidifyRatio)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},\n)',
     .composeBlurZoom =>
       'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    anchor: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
   };
@@ -862,6 +892,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _TransitionPreset.shatterSquare,
       _TransitionPreset.shatterTriangle,
       _TransitionPreset.shatterShard,
+      _TransitionPreset.shatter3d,
     ].contains(_preset)) {
       items.add(
         _LabeledSlider(
@@ -998,6 +1029,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _TransitionPreset.shatterSquare,
       _TransitionPreset.shatterTriangle,
       _TransitionPreset.shatterShard,
+      _TransitionPreset.shatter3d,
     ].contains(_preset)) {
       items.add(
         _LabeledSlider(
@@ -1013,6 +1045,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
       _TransitionPreset.shatterSquare,
       _TransitionPreset.shatterTriangle,
       _TransitionPreset.shatterShard,
+      _TransitionPreset.shatter3d,
     ].contains(_preset)) {
       items.addAll([
         _LabeledSlider(
@@ -1063,15 +1096,31 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           max: 0.8,
           onChanged: (v) => setState(() => _stagger = v),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('scrimColor (theme contrast)'),
-          subtitle: const Text(
-            'Tint non-transparent fragments with colorScheme.onSurface',
+        if (_preset == .shatter3d) ...[
+          _LabeledSlider(
+            label: 'depth',
+            value: _depth,
+            min: 0.0,
+            max: 480.0,
+            onChanged: (v) => setState(() => _depth = v),
           ),
-          value: _shatterScrim,
-          onChanged: (v) => setState(() => _shatterScrim = v),
-        ),
+          _LabeledSlider(
+            label: 'solidifyRatio',
+            value: _solidifyRatio,
+            min: 0.0,
+            max: 0.5,
+            onChanged: (v) => setState(() => _solidifyRatio = v),
+          ),
+        ] else
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('scrimColor (theme contrast)'),
+            subtitle: const Text(
+              'Tint non-transparent fragments with colorScheme.onSurface',
+            ),
+            value: _shatterScrim,
+            onChanged: (v) => setState(() => _shatterScrim = v),
+          ),
       ]);
     }
     return items;
@@ -1324,7 +1373,8 @@ enum _CustomSideEffect {
   shatterShard(
     'Shatter Shard',
     EcTransition.shatter(shape: .shard, tileSize: 34.0),
-  );
+  ),
+  shatter3d('Shatter 3D', EcTransition.shatter3d(tileSize: 42.0));
 
   const _CustomSideEffect(this.label, this.transition);
   final String label;
@@ -1569,6 +1619,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       shape: .triangle,
       tileSize: 32.0,
     ),
+    .shatter3d => const EcTransition.shatter3d(tileSize: 42.0),
     _ => const EcTransition.float(anchor: Alignment.center),
   };
 
@@ -1641,6 +1692,12 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
         clipOverflow: 0.0,
         scrimColor: shatterScrim,
       ),
+      .shatter3d => const EcTransition.shatter3d(
+        tileSize: 52.0,
+        scatter: 140.0,
+        depth: 260.0,
+        clipOverflow: 0.0,
+      ),
       .composeBlurZoom => const EcTransition.compose([
         EcTransition.blur(sigma: 10.0, fadeStrength: 0.0),
         EcTransition.float(
@@ -1687,6 +1744,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       _TransitionPreset.shatterSquare,
       _TransitionPreset.shatterTriangle,
       _TransitionPreset.shatterShard,
+      _TransitionPreset.shatter3d,
     ].contains(preset);
     Navigator.of(context).push(
       EcTransitionPageRoute<void>(
@@ -1742,6 +1800,7 @@ class _WidgetsAndRouteTabState extends State<_WidgetsAndRouteTab> {
       _TransitionPreset.slide,
       _TransitionPreset.arc,
       _TransitionPreset.shatterTriangle,
+      _TransitionPreset.shatter3d,
     ];
 
     return SingleChildScrollView(

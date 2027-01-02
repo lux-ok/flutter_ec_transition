@@ -12,7 +12,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 - **Dual-side flip, cube & mixed cards**: Frame-locked (`a + b == 1.0`) 3D flips, 3D cubes, or any custom exit/enter pair with `EcTransitionCrossFade`.
 - **Page routes & `go_router` navigation**: Drop-in `EcTransitionPageRoute<T>` and `EcTransitionPage<T>` with optional secondary parallax/cube transitions.
 - **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AlignmentGeometry origin, double? distance)` for seamless drag scrubbing across 4 edges, center, 4 corners, arbitrary coordinates, or RTL-aware `AlignmentDirectional`.
-- **17 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), plus `compose` and `custom`.
+- **18 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), **wave-dissolving 3D triangle shatter** (`shatter3d`), plus `compose` and `custom`.
 
 ### Live Interactive Demo → [lux-ok.github.io/ec_transition_flutter](https://lux-ok.github.io/ec_transition_flutter/)
 
@@ -42,7 +42,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 
 ---
 
-## Available Transitions (17 Orthogonal Constructors)
+## Available Transitions (18 Orthogonal Constructors)
 
 ### Core & Composition (3)
 
@@ -77,7 +77,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `endRadius = 0.0`, `crossAxisScale = 0.4`, `anchor`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
 | `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Center-out split `ClipRect` reveal (splits horizontally/vertically on edges, or 2D box split on center/corners) |
 
-### Optical & Kinetic (4)
+### Optical & Kinetic (5)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
@@ -85,6 +85,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
 | `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight along any 2D `origin` with optional Z rotation |
 | `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with 360° radial burst at `center` and projected wave on edges/corners |
+| `EcTransition.shatter3d(...)` | `tileSize = 44.0`, `scatter = 110.0`, `depth = 220.0`, `perspective = 0.0012`, `minScale = 0.35`, `maxScale = 1.25`, `rotation = 160.0`, `stagger = 0.50`, `solidifyRatio = 0.18`, `clipOverflow = 48.0`, `color`, `secondaryColor`, `seed = 0` | Wave-dissolving 3D Z-axis triangle shatter with automatic tiny-snapshot color sampling, intact content clip mask, Z-sorting, and studio lighting (matches `ec_transition_jaspr`) |
 
 ### Pure-`widgets` Shell Components & Routing (5)
 
@@ -96,7 +97,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management, `origin`, `oppositeSecondaryOrigin`, and optional `secondaryTransition` |
 | `EcTransitionPage<T>` | Pure-`widgets` `Page<T>` for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder` |
 
-Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`, `buildShatter`).
+Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`, `buildShatter`, `buildShatter3d`).
 
 ---
 

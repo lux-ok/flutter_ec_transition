@@ -2867,6 +2867,200 @@ void main() {
       },
     );
   });
+
+  group('EcTransition.shatter3d', () {
+    testWidgets(
+      'rests with zero compositing, animates across all 9 origins, RTL, explicit colors, and buildShatter3d',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 1.0,
+        );
+        addTearDown(controller.dispose);
+        final child = DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
+            ),
+          ),
+          child: const SizedBox(width: 200, height: 120, child: Text('3D')),
+        );
+
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.shatter3d().build(
+                context: context,
+                animation: controller,
+                origin: Alignment.centerLeft,
+                child: child,
+              ),
+            ),
+          ),
+        );
+        final renderBox = tester.renderObject<RenderProxyBox>(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_EcShatter3dTransitionWidget',
+          ),
+        );
+        // ignore: invalid_use_of_protected_member
+        expect(renderBox.alwaysNeedsCompositing, isFalse);
+
+        // Animate across all 9 standard origins mid-flight (auto-sampling).
+        const origins = <Alignment>[
+          Alignment.topLeft,
+          Alignment.topCenter,
+          Alignment.topRight,
+          Alignment.centerLeft,
+          Alignment.center,
+          Alignment.centerRight,
+          Alignment.bottomLeft,
+          Alignment.bottomCenter,
+          Alignment.bottomRight,
+        ];
+        controller.value = 0.45;
+        for (final origin in origins) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => const EcTransition.shatter3d().build(
+                  context: context,
+                  animation: controller,
+                  origin: origin,
+                  child: child,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'origin=$origin');
+        }
+
+        // RTL AlignmentDirectional.
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: Builder(
+                builder: (context) => const EcTransition.shatter3d().build(
+                  context: context,
+                  animation: controller,
+                  origin: AlignmentDirectional.centerStart,
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        // Explicit color + secondaryColor, solidifyRatio: 0.0, perspective: 0.0.
+        for (final cfg in const [
+          EcTransition.shatter3d(
+            color: Color(0xFF4F46E5),
+            secondaryColor: Color(0xFF0EA5E9),
+          ),
+          EcTransition.shatter3d(solidifyRatio: 0.0, perspective: 0.0),
+          EcTransition.shatter3d(solidifyRatio: 0.5, stagger: 0.0),
+        ]) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => cfg.build(
+                  context: context,
+                  animation: controller,
+                  origin: Alignment.topRight,
+                  distance: 140.0,
+                  child: child,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$cfg');
+        }
+
+        // Static builder and value == 0.0 hit-test suppression.
+        var taps = 0;
+        controller.value = 0.0;
+        await tester.pumpWidget(
+          wrap(
+            EcTransition.buildShatter3d(
+              animation: controller,
+              origin: Alignment.center,
+              color: const Color(0xFF334155),
+              child: GestureDetector(
+                behavior: .opaque,
+                onTap: () => taps++,
+                child: const SizedBox(width: 200, height: 120),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(GestureDetector), warnIfMissed: false);
+        expect(taps, 0);
+
+        controller.value = 1.0;
+        await tester.pump();
+        await tester.tap(find.byType(GestureDetector));
+        expect(taps, 1);
+      },
+    );
+
+    test('equality, hashCode, and parameter assertions', () {
+      const a = EcTransition.shatter3d(
+        tileSize: 36,
+        depth: 180,
+        color: Color(0xFF123456),
+        seed: 7,
+      );
+      const b = EcTransition.shatter3d(
+        tileSize: 36,
+        depth: 180,
+        color: Color(0xFF123456),
+        seed: 7,
+      );
+      const c = EcTransition.shatter3d(tileSize: 48, seed: 7);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(c));
+
+      expect(
+        () => EcTransition.shatter3d(tileSize: 0.0),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(depth: -1.0),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(perspective: -0.001),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(minScale: 1.0, maxScale: 0.5),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(stagger: 0.9),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(solidifyRatio: 0.6),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(fadeStrength: 1.2),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => EcTransition.shatter3d(clipOverflow: -1.0),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+  });
 }
 
 class _SwitcherCase {

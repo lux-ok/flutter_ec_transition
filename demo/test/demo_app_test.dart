@@ -38,6 +38,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('EcTransition.shatter('), findsOneWidget);
 
+      final shatter3dChip = find.text('Shatter 3D');
+      await tester.ensureVisible(shatter3dChip);
+      await tester.tap(shatter3dChip);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('EcTransition.shatter3d('), findsOneWidget);
+
       // Tab 2: Dual-Side Card (Hover me + Custom mix & match)
       await tester.tap(find.text('Dual-Side Card'));
       await tester.pumpAndSettle();

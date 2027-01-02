@@ -28,6 +28,35 @@ enum EcShatterShape {
   shard,
 }
 
+/// Facet geometry used by [EcTransition.shatter3d].
+///
+/// Shapes that extend beyond the widget bounds ([slice], [hexagon], and
+/// [diamond]) are clipped flush to the widget rectangle using
+/// Sutherland–Hodgman convex-polygon clipping so resting/intact edges stay
+/// perfectly aligned with zero gaps.
+enum EcTransitionShatter3dShape {
+  /// Grid cells split along alternating diagonals into triangles.
+  triangle,
+
+  /// Axis-aligned square/tile blocks flipping in 3D space.
+  square,
+
+  /// Deterministically jittered irregular triangular glass-like shards.
+  shard,
+
+  /// Parallel 3D louver strips oriented along the motion `origin`.
+  strip,
+
+  /// Irregular variable-width slanted strips clipped flush to the bounds.
+  slice,
+
+  /// Flat-top regular honeycomb hexagons clipped flush along the border.
+  hexagon,
+
+  /// 45° diamond lattice facets clipped flush along the border.
+  diamond,
+}
+
 /// Signature for a custom widget transition driven by a standard Flutter
 /// [Animation] (`0.0` = closed/dismissed, `1.0` = open/completed) and a 2D
 /// [AlignmentGeometry] [origin].
@@ -336,8 +365,14 @@ sealed class EcTransition {
   /// radial burst) as well as arbitrary coordinates and RTL-aware
   /// `AlignmentDirectional`.
   ///
-  /// * [tileSize]: Approximate edge length of each triangle grid cell in
-  ///   logical pixels (`> 0.0`). Defaults to `44.0`.
+  /// * [shape]: Facet geometry ([EcTransitionShatter3dShape.triangle],
+  ///   [EcTransitionShatter3dShape.square], [EcTransitionShatter3dShape.shard],
+  ///   [EcTransitionShatter3dShape.strip], [EcTransitionShatter3dShape.slice],
+  ///   [EcTransitionShatter3dShape.hexagon], or
+  ///   [EcTransitionShatter3dShape.diamond]). Defaults to
+  ///   [EcTransitionShatter3dShape.triangle].
+  /// * [tileSize]: Approximate edge length of each facet cell in logical
+  ///   pixels (`> 0.0`). Defaults to `44.0`.
   /// * [scatter]: Maximum outward radial scatter distance in logical pixels
   ///   (`>= 0.0`). Defaults to `110.0`.
   /// * [depth]: Maximum Z-axis travel amplitude in logical pixels (`>= 0.0`).
@@ -358,12 +393,13 @@ sealed class EcTransition {
   /// * [clipOverflow]: Extra padding kept around the intact child bounds so
   ///   overflowing shadows remain visible until detached (`>= 0.0`). Defaults
   ///   to `48.0`.
-  /// * [color]: Optional explicit triangle base color. When `null`, captures a
-  ///   tiny synchronous snapshot to sample each triangle's smooth local color.
+  /// * [color]: Optional explicit facet base color. When `null`, captures a
+  ///   tiny synchronous snapshot to sample each facet's smooth local color.
   /// * [secondaryColor]: Optional gradient end color used when [color] is
   ///   non-null.
-  /// * [seed]: Deterministic seed controlling triangle layout and 3D motion.
+  /// * [seed]: Deterministic seed controlling facet layout and 3D motion.
   const factory EcTransition.shatter3d({
+    EcTransitionShatter3dShape shape,
     double tileSize,
     double scatter,
     double depth,
@@ -822,11 +858,12 @@ sealed class EcTransition {
     );
   }
 
-  /// Builds a wave-dissolving 3D Z-axis triangle shatter transition directly
+  /// Builds a wave-dissolving 3D Z-axis polygon shatter transition directly
   /// from [animation].
   static Widget buildShatter3d({
     required Animation<double> animation,
     required AlignmentGeometry origin,
+    EcTransitionShatter3dShape shape = EcTransitionShatter3dShape.triangle,
     double tileSize = 44.0,
     double scatter = 110.0,
     double depth = 220.0,
@@ -867,6 +904,7 @@ sealed class EcTransition {
     return _EcShatter3dTransition._buildWidget(
       animation: animation,
       resolvedOrigin: _resolveOriginWithoutContext(origin),
+      shape: shape,
       tileSize: tileSize,
       scatter: scatter,
       depth: depth,

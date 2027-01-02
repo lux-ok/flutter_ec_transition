@@ -499,6 +499,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
   double _stagger = 0.45;
   double _depth = 220.0;
   double _solidifyRatio = 0.18;
+  EcTransitionShatter3dShape _shatter3dShape = .triangle;
   bool _shatterScrim = false;
 
   Color _shatterScrimColor(ColorScheme scheme) => scheme.onSurface.withValues(
@@ -799,6 +800,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           : null,
     ),
     .shatter3d => EcTransition.shatter3d(
+      shape: _shatter3dShape,
       tileSize: _tileSize,
       scatter: _scatter,
       depth: _depth,
@@ -862,7 +864,7 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
         _ => 'shard',
       }},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},${_shatterScrim ? '\n  scrimColor: colorScheme.onSurface.withValues(alpha: 0.18),' : ''}\n)',
     .shatter3d =>
-      'const EcTransition.shatter3d(\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  depth: ${_fmt(_depth)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  solidifyRatio: ${_fmt(_solidifyRatio)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},\n)',
+      'const EcTransition.shatter3d(\n  shape: .${_shatter3dShape.name},\n  tileSize: ${_fmt(_tileSize)},\n  scatter: ${_fmt(_scatter)},\n  depth: ${_fmt(_depth)},\n  minScale: ${_fmt(_minScale)},\n  maxScale: ${_fmt(_maxScale)},\n  rotation: ${_fmt(_rotation)},\n  stagger: ${_fmt(_stagger)},\n  solidifyRatio: ${_fmt(_solidifyRatio)},\n  translateFactor: ${_fmt(_translateFactor)},\n  fadeStrength: ${_fmt(_fadeStrength)},\n  clipOverflow: ${_fmt(_clipOverflow)},\n)',
     .composeBlurZoom =>
       'const EcTransition.compose([\n  EcTransition.blur(sigma: ${_fmt(_sigma)}, fadeStrength: 0.0),\n  EcTransition.float(\n    scale: ${_fmt(_scale)},\n    anchor: Alignment.center,\n    fadeStrength: ${_fmt(_fadeStrength)},\n  ),\n])',
   };
@@ -1097,6 +1099,22 @@ class _PlaygroundTabState extends State<_PlaygroundTab>
           onChanged: (v) => setState(() => _stagger = v),
         ),
         if (_preset == .shatter3d) ...[
+          Text('shape', style: Theme.of(context).textTheme.labelMedium),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in EcTransitionShatter3dShape.values)
+                ChoiceChip(
+                  label: Text(s.name),
+                  selected: _shatter3dShape == s,
+                  onSelected: (_) {
+                    setState(() => _shatter3dShape = s);
+                    _playForward();
+                  },
+                ),
+            ],
+          ),
           _LabeledSlider(
             label: 'depth',
             value: _depth,

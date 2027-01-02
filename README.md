@@ -86,12 +86,13 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
 | `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with varying speeds, scale depth, and optional fragment tint |
 
-### Pure-`widgets` Shell Components & Routing (4)
+### Pure-`widgets` Shell Components & Routing (5)
 
 | Component | Role |
 | --- | --- |
 | `EcAnimatedTransition` | Implicit `visible: bool` show/hide wrapper for any `EcTransition` (supports `animateOnInit`, `maintainState`, `reverseDuration`, `reverseCurve`, `onEnd`) |
 | `EcTransitionCrossFade` | Single-controller dual-side switcher (`a + b == 1.0`) for 3D flip cards, cube cards, and distinct enter/exit transitions |
+| `EcTransitionSwitcher` | Key-driven N-state switcher (`transitionKey` / `child.key`) with forward/reverse z-order and `secondaryTransition` (zero routing dependency) |
 | `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition` |
 | `EcTransitionPage<T>` | Pure-`widgets` `Page<T>` for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder` |
 
@@ -172,7 +173,19 @@ EcTransitionCrossFade(
 )
 ```
 
-### 3. Page route & `go_router` (`EcTransitionPageRoute` / `EcTransitionPage`)
+### 3. Key-driven N-state switcher (`EcTransitionSwitcher`)
+
+```dart
+EcTransitionSwitcher(
+  transitionKey: currentTab, // Optional; falls back to child.key / runtimeType
+  transition: const EcTransition.slide(),
+  secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+  reverse: isGoingBack,
+  child: buildTab(currentTab),
+)
+```
+
+### 4. Page route & `go_router` (`EcTransitionPageRoute` / `EcTransitionPage`)
 
 ```dart
 // Navigator 1.0
@@ -196,7 +209,7 @@ GoRoute(
 )
 ```
 
-### 4. Signature recipes & `distance` semantics
+### 5. Signature recipes & `distance` semantics
 
 ```dart
 // Centered zoom

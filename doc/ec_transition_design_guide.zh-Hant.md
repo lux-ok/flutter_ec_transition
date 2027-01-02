@@ -41,7 +41,7 @@
   - `distance == null`：位移量相對於元件自身寬／高比例。
   - `distance != null`：固定像素位移 `remaining * distance * translateFactor`。
   - 具可選位移的效果（`float`、`stretch`、`blur`）接受 `double? translateFactor`，`null` 時有 `distance` 預設 `1.0`、無 `distance` 預設 `0.0`。
-- **薄殼組件規範**：高階包裝（`EcAnimatedTransition`、`EcTransitionCrossFade`、`EcTransitionPageRoute`、`EcTransitionPage`）須將 `CurvedAnimation` / `ReverseAnimation` 直接餵給 `EcTransition.build(...)`，保持零逐幀 `setState`、隔離非當前側指標事件，並於 `dispose()` 釋放所有自建的 `AnimationController` / `CurvedAnimation`。
+- **薄殼組件規範**：高階包裝（`EcAnimatedTransition`、`EcTransitionCrossFade`、`EcTransitionSwitcher`、`EcTransitionPageRoute`、`EcTransitionPage`）須將 `CurvedAnimation` / `ReverseAnimation` 直接餵給 `EcTransition.build(...)`，保持零逐幀 `setState`、隔離非當前側指標事件，並於 `dispose()` 釋放所有自建的 `AnimationController` / `CurvedAnimation`。
 
 ## 5. 依賴邊界、Demo、文件與測試
 

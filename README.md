@@ -8,10 +8,10 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 
 ### What You Can Build
 
-- **Animated panels & banners**: Show or hide any widget with `EcAnimatedTransition` (optional `State` preservation when hidden).
+- **Animated panels & banners**: Show or hide any widget with `EcTransitionAnimated` (optional `State` preservation when hidden).
 - **Dual-side flip, cube & mixed cards**: Frame-locked (`a + b == 1.0`) 3D flips, 3D cubes, or any custom exit/enter pair with `EcTransitionCrossFade`.
 - **Page routes & `go_router` navigation**: Drop-in `EcTransitionPageRoute<T>` and `EcTransitionPage<T>` with optional secondary parallax/cube transitions.
-- **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AxisDirection, double? distance)` for seamless drag scrubbing.
+- **1:1 gesture-driven drawers & sheets**: Drive every effect directly from `(Animation<double>, AlignmentGeometry origin, double? distance)` for seamless drag scrubbing across 4 edges, center, 4 corners, arbitrary coordinates, or RTL-aware `AlignmentDirectional`.
 - **17 composable effects**: Slide, float/zoom, fade, stretch, 3D perspective, rotate, wipe/parallax, circular reveal, pill reveal, curtain, blur, skew, arc, **fragment shatter** (`square` / `triangle` / `shard`), plus `compose` and `custom`.
 
 ### Live Interactive Demo → [lux-ok.github.io/ec_transition_flutter](https://lux-ok.github.io/ec_transition_flutter/)
@@ -35,7 +35,7 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 - **Zero per-frame widget rebuilds**: Unlike Flutter's `SlideTransition`, `ScaleTransition`, and `RotationTransition` (which extend `AnimatedWidget`), built-in `EcTransition` effects listen to `Animation<double>` directly inside `RenderProxyBox` (`markNeedsPaint()` / `markNeedsSemanticsUpdate()` only — zero layout passes per frame).
 - **Zero resting GPU overhead**: At `animation.value == 1.0`, every `LayerHandle` and cached `Path` is cleared to `null`, `alwaysNeedsCompositing` returns `false`, and `paint()` / `hitTest()` short-circuit straight to the child.
 - **Relayout-safe hit-testing**: Layout size is cached in `performLayout()` so pointer dispatch remains safe even when children trigger `markNeedsLayout()` mid-event (avoiding `!debugNeedsLayout` assertions).
-- **Gesture-ready & declarative**: Every effect is driven purely by `(Animation<double>, AxisDirection, double? distance)` — seamlessly supporting both 1:1 interactive drag scrubbing and declarative animations.
+- **Gesture-ready & declarative**: Every effect is driven purely by `(Animation<double>, AlignmentGeometry origin, double? distance)` — seamlessly supporting both 1:1 interactive drag scrubbing and declarative animations from any 2D origin (edge, center, corner, custom `(x, y)`, or `AlignmentDirectional`).
 - **Element & `State` stability**: Transition wrappers stay mounted at the same tree slot across `0.0 ↔ 1.0` so stateful children keep their `State` without a `GlobalKey`.
 - **Overshoot-safe & value-equal**: Opacity, clip progress, blur sigma, and sine phases clamp safely under curves like `Curves.easeOutBack`, and every constructor implements `operator ==` / `hashCode`.
 - **Zero third-party dependencies**: The core library depends strictly on Flutter's `foundation`, `rendering`, and `widgets` layers — not even Material.
@@ -49,51 +49,51 @@ Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven tra
 | Factory | Purpose |
 | --- | --- |
 | `EcTransition.none()` | No-op pass-through (`isNone == true`) |
-| `EcTransition.custom(builder)` | Delegate to an `EcTransitionBuilder` `(context, animation, direction, distance, child)` |
+| `EcTransition.custom(builder)` | Delegate to an `EcTransitionBuilder` `(context, animation, origin, distance, child)` |
 | `EcTransition.compose(transitions)` | Nest multiple transitions (index `0` outermost; skips `isNone` entries) |
 
 ### Slide, Scale & Opacity (4)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
-| `EcTransition.slide(...)` | `translateFactor = 1.0`, `fadeStrength = 0.0` | Directional offset fast path (no `TransformLayer` unless fading) |
-| `EcTransition.float(...)` | `scale = 0.9`, `alignment`, `translateFactor`, `fadeStrength = 0.0` | Edge-anchored or centered (`Alignment.center`) scale with optional translation & fade |
+| `EcTransition.slide(...)` | `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D offset fast path along `origin` (no `TransformLayer` unless fading; no-op at `center`) |
+| `EcTransition.float(...)` | `scale = 0.9`, `anchor`, `translateFactor`, `fadeStrength = 0.0` | Scale anchored to `anchor` (defaults to `origin`; `Alignment.center` zooms in place) |
 | `EcTransition.fade(...)` | `minOpacity = 0.0` | Linear opacity interpolation (`alpha == 255` fast path) |
-| `EcTransition.stretch(...)` | `minScale = 0.0`, `alignment`, `translateFactor`, `fadeStrength = 0.0` | Single-axis scale along `direction`'s primary axis |
+| `EcTransition.stretch(...)` | `minScale = 0.0`, `anchor`, `translateFactor`, `fadeStrength = 0.0` | Single-axis scale on edge origins, uniform 2D scale on center/corner origins |
 
 ### 3D & 2D Spatial (2)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
-| `EcTransition.perspective(...)` | `scale`, `angle = 15.0`, `perspective = 0.001`, `alignment`, `oppositeEdge`, `rotationAxis`, `hideBack`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 3D perspective rotation supporting door hinge, cube seam (`oppositeEdge`), pitch/tilt (`rotationAxis`), and 180° card flip (`hideBack`) |
-| `EcTransition.rotate(...)` | `scale = 1.0`, `angle = 4.5`, `alignment`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D Z-axis rotation with automatic `FilterQuality.low` smoothing while rotating |
+| `EcTransition.perspective(...)` | `scale`, `angle = 15.0`, `perspective = 0.001`, `anchor`, `oppositeOrigin`, `rotationAxis`, `hideBack`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 3D perspective rotation supporting door hinge, cube seam (`oppositeOrigin`), diagonal 3D axis rotation, pitch/tilt (`rotationAxis`), and 180° card flip (`hideBack`) |
+| `EcTransition.rotate(...)` | `scale = 1.0`, `angle = 4.5`, `anchor`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D Z-axis rotation with automatic `FilterQuality.low` smoothing while rotating |
 
 ### Clip & Reveal (4)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
-| `EcTransition.wipe(...)` | `parallaxFactor = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Edge-to-edge `ClipRect` reveal with optional inner parallax offset & shadow overflow margin |
-| `EcTransition.circularReveal(...)` | `alignment`, `minRadius = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Expanding circular `ClipPath` with cached `Path` and fast squared-distance hit-testing |
-| `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `endRadius = 0.0`, `crossAxisScale = 0.4`, `alignment`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
-| `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Center-out split `ClipRect` reveal along `axis` (defaults to `direction`'s axis) |
+| `EcTransition.wipe(...)` | `parallaxFactor = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | 2D `ClipRect` reveal expanding from edge, center, or corner with optional inner parallax offset & shadow overflow margin |
+| `EcTransition.circularReveal(...)` | `anchor`, `minRadius = 0.0`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Expanding circular `ClipPath` with cached `Path` and fast squared-distance hit-testing |
+| `EcTransition.pillReveal(...)` | `startRadius = 48.0`, `endRadius = 0.0`, `crossAxisScale = 0.4`, `anchor`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Morphing rounded-pill `ClipRRect` reveal expanding to full bounds |
+| `EcTransition.curtain(...)` | `axis`, `fadeStrength = 0.0`, `clipOverflow = 0.0` | Center-out split `ClipRect` reveal (splits horizontally/vertically on edges, or 2D box split on center/corners) |
 
 ### Optical & Kinetic (4)
 
 | Factory | Key Parameters | Effect |
 | --- | --- | --- |
 | `EcTransition.blur(...)` | `sigma = 12.0`, `scale = 1.0`, `translateFactor`, `fadeStrength = 1.0`, `tileMode = decal` | Child Gaussian focus blur (`ui.ImageFilter.blur`, **not** `BackdropFilter`), removed at rest |
-| `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | Velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
-| `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight with optional Z rotation |
-| `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with varying speeds, scale depth, and optional fragment tint |
+| `EcTransition.skew(...)` | `skew = 0.25`, `translateFactor = 1.0`, `fadeStrength = 0.0` | 2D velocity shear peaking mid-flight (`sin(clampedRemaining * π)`) and settling to zero |
+| `EcTransition.arc(...)` | `arcOffset = 48.0`, `translateFactor = 1.0`, `angle = 0.0`, `fadeStrength = 0.0` | Parabolic perpendicular arc flight along any 2D `origin` with optional Z rotation |
+| `EcTransition.shatter(...)` | `shape = square`, `tileSize = 40.0`, `scatter = 120.0`, `minScale = 0.2`, `maxScale = 1.35`, `rotation = 45.0`, `stagger = 0.45`, `clipOverflow = 24.0`, `scrimColor`, `seed = 0` | Single-`drawVertices` snapshot fragment shatter (`square`, `triangle`, `shard`) with 360° radial burst at `center` and projected wave on edges/corners |
 
 ### Pure-`widgets` Shell Components & Routing (5)
 
 | Component | Role |
 | --- | --- |
-| `EcAnimatedTransition` | Implicit `visible: bool` show/hide wrapper for any `EcTransition` (supports `animateOnInit`, `maintainState`, `reverseDuration`, `reverseCurve`, `onEnd`) |
-| `EcTransitionCrossFade` | Single-controller dual-side switcher (`a + b == 1.0`) for 3D flip cards, cube cards, and distinct enter/exit transitions |
-| `EcTransitionSwitcher` | Key-driven N-state switcher (`transitionKey` / `child.key`) with forward/reverse z-order and `secondaryTransition` (zero routing dependency) |
-| `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management and optional `secondaryTransition` |
+| `EcTransitionAnimated` | Implicit `visible: bool` show/hide wrapper for any `EcTransition` (supports `origin`, `animateOnInit`, `maintainState`, `reverseDuration`, `reverseCurve`, `onEnd`) |
+| `EcTransitionCrossFade` | Single-controller dual-side switcher (`a + b == 1.0`) with `origin` & `oppositeOrigin` for 3D flip cards, cube cards, and distinct enter/exit transitions |
+| `EcTransitionSwitcher` | Key-driven N-state switcher (`transitionKey` / `child.key`) with `origin`, `oppositeSecondaryOrigin`, forward/reverse z-order, and `secondaryTransition` (zero routing dependency) |
+| `EcTransitionPageRoute<T>` | Pure-`widgets` `PageRoute<T>` with cached `CurvedAnimation` lifecycle management, `origin`, `oppositeSecondaryOrigin`, and optional `secondaryTransition` |
 | `EcTransitionPage<T>` | Pure-`widgets` `Page<T>` for Navigator 2.0 and `go_router`'s `GoRoute.pageBuilder` |
 
 Every built-in transition also provides a matching static builder (`EcTransition.buildSlide`, `buildFloat`, `buildFade`, `buildStretch`, `buildPerspective`, `buildRotate`, `buildWipe`, `buildCircularReveal`, `buildPillReveal`, `buildCurtain`, `buildBlur`, `buildSkew`, `buildArc`, `buildShatter`).
@@ -135,13 +135,13 @@ import 'package:ec_transition_flutter/ec_transition_flutter.dart';
 
 ## Quick Usage
 
-### 1. Conditional show / hide (`EcAnimatedTransition`)
+### 1. Conditional show / hide (`EcTransitionAnimated`)
 
 ```dart
-EcAnimatedTransition(
+EcTransitionAnimated(
   visible: isOpen,
   transition: const EcTransition.wipe(parallaxFactor: 0.35),
-  direction: .left,
+  origin: Alignment.centerLeft,
   maintainState: false, // Unmounts after dismissal
   child: const MyPanel(),
 )
@@ -155,7 +155,7 @@ EcTransitionCrossFade(
   showSecond: isFlipped,
   firstTransition: const EcTransition.perspective(
     angle: 180.0,
-    alignment: Alignment.center,
+    anchor: Alignment.center,
     translateFactor: 0.0,
     hideBack: true,
   ),
@@ -167,7 +167,7 @@ EcTransitionCrossFade(
 EcTransitionCrossFade(
   showSecond: showDetail,
   firstTransition: const EcTransition.blur(sigma: 10.0),
-  secondTransition: const EcTransition.circularReveal(alignment: Alignment.center),
+  secondTransition: const EcTransition.circularReveal(anchor: Alignment.center),
   firstChild: const SummaryCard(),
   secondChild: const DetailCard(),
 )
@@ -180,6 +180,7 @@ EcTransitionSwitcher(
   transitionKey: currentTab, // Optional; falls back to child.key / runtimeType
   transition: const EcTransition.slide(),
   secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
+  origin: Alignment.centerRight,
   reverse: isGoingBack,
   child: buildTab(currentTab),
 )
@@ -213,17 +214,17 @@ GoRoute(
 
 ```dart
 // Centered zoom
-const EcTransition.float(scale: 0.85, alignment: Alignment.center, fadeStrength: 1.0);
+const EcTransition.float(scale: 0.85, anchor: Alignment.center, fadeStrength: 1.0);
 
-// 3D Cube face (hinged on opposite edge so adjacent faces stay glued)
-const EcTransition.perspective(angle: -90.0, perspective: 0.0012, oppositeEdge: true);
+// 3D Cube face (hinged on opposite origin so adjacent faces stay glued)
+const EcTransition.perspective(angle: -90.0, perspective: 0.0012, oppositeOrigin: true);
 
-// Surface-rise tilt on all 4 directions
+// Surface-rise tilt on all origins
 const EcTransition.perspective(
   angle: 24.0,
   scale: 0.94,
   rotationAxis: .horizontal,
-  alignment: Alignment.bottomCenter,
+  anchor: Alignment.bottomCenter,
   translateFactor: 0.25,
   fadeStrength: 1.0,
 );
@@ -231,7 +232,7 @@ const EcTransition.perspective(
 // Composed pipeline (index 0 wraps outermost)
 const EcTransition.compose([
   EcTransition.blur(sigma: 8.0, fadeStrength: 0.0),
-  EcTransition.float(scale: 0.92, alignment: Alignment.center, fadeStrength: 1.0),
+  EcTransition.float(scale: 0.92, anchor: Alignment.center, fadeStrength: 1.0),
 ]);
 
 // Fragment shatter with independent triangles & varying depth scales
@@ -251,8 +252,9 @@ const EcTransition.pillReveal(
 );
 ```
 
-* When `distance` is `null`, translation scales relative to the child's own width or height.
-* When `distance` is provided (e.g., a drawer's measured width in pixels), translation shifts by `remaining * distance * translateFactor`.
+* When `distance` is `null`, translation scales relative to the child's own width and height (`origin.x * width`, `origin.y * height`).
+* When `distance` is provided (e.g., a drawer's measured width in pixels), translation shifts by Euclidean distance along the normalized `origin` vector (`(ox / |o|, oy / |o|) * remaining * distance * translateFactor`).
+* When `origin` resolves to `Alignment.center`, translation is safely `Offset.zero`.
 * Pair `ReverseAnimation(animation)` with a negative `distance` to smoothly shift a main surface away from rest (`0.0`).
 * Effects with optional translation (`float`, `stretch`, `blur`) default `translateFactor` to `1.0` when `distance != null` and `0.0` when `distance == null`.
 

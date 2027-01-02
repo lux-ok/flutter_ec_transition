@@ -19,13 +19,18 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      // Tab 1: Playground (cube + shatter triangle)
+      // Tab 1: Playground (cube + center origin + shatter triangle)
       expect(find.text('EcTransition'), findsOneWidget);
       final cubeChip = find.text('3D Cube (recipe)');
       await tester.ensureVisible(cubeChip);
       await tester.tap(cubeChip);
       await tester.pumpAndSettle();
-      expect(find.textContaining('oppositeEdge: true'), findsOneWidget);
+      expect(find.textContaining('oppositeOrigin: true'), findsOneWidget);
+
+      final centerOriginBtn = find.byTooltip('Alignment.center');
+      await tester.ensureVisible(centerOriginBtn);
+      await tester.tap(centerOriginBtn);
+      await tester.pumpAndSettle();
 
       final shatterChip = find.text('Shatter: Triangle');
       await tester.ensureVisible(shatterChip);
@@ -79,7 +84,7 @@ void main() {
       expect(find.text('Pop Route'), findsOneWidget);
       await tester.tap(find.text('Pop Route'));
       await tester.pumpAndSettle();
-      expect(find.text('EcAnimatedTransition'), findsOneWidget);
+      expect(find.text('EcTransitionAnimated'), findsOneWidget);
     },
   );
 }

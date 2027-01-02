@@ -74,7 +74,7 @@ void main() {
             builder: (context) => const EcTransition.slide().build(
               context: context,
               animation: controller,
-              direction: .left,
+              origin: Alignment.centerLeft,
               child: SizedBox(key: boxKey, width: 200, height: 100),
             ),
           ),
@@ -88,7 +88,7 @@ void main() {
             builder: (context) => const EcTransition.slide().build(
               context: context,
               animation: controller,
-              direction: .left,
+              origin: Alignment.centerLeft,
               distance: 80.0,
               child: SizedBox(key: boxKey, width: 200, height: 100),
             ),
@@ -115,7 +115,7 @@ void main() {
             builder: (context) => const EcTransition.float().build(
               context: context,
               animation: controller,
-              direction: .left,
+              origin: Alignment.centerLeft,
               child: SizedBox(key: boxKey, width: 200, height: 100),
             ),
           ),
@@ -129,7 +129,7 @@ void main() {
             builder: (context) => const EcTransition.float().build(
               context: context,
               animation: controller,
-              direction: .left,
+              origin: Alignment.centerLeft,
               distance: 120.0,
               child: SizedBox(key: boxKey, width: 200, height: 100),
             ),
@@ -145,7 +145,7 @@ void main() {
                 const EcTransition.float(translateFactor: 0.0).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   distance: 120.0,
                   child: SizedBox(key: boxKey, width: 200, height: 100),
                 ),
@@ -177,7 +177,7 @@ void main() {
                 EcTransition.custom((
                   context,
                   animation,
-                  direction,
+                  origin,
                   distance,
                   child,
                 ) {
@@ -186,7 +186,7 @@ void main() {
                 }).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: const SizedBox(width: 100, height: 100),
                 ),
           ),
@@ -201,7 +201,7 @@ void main() {
                 EcTransition.custom((
                   context,
                   animation,
-                  direction,
+                  origin,
                   distance,
                   child,
                 ) {
@@ -210,7 +210,7 @@ void main() {
                 }).build(
                   context: context,
                   animation: reverse,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   distance: -160.0,
                   child: const SizedBox(width: 100, height: 100),
                 ),
@@ -225,7 +225,7 @@ void main() {
             builder: (context) => const EcTransition.slide().build(
               context: context,
               animation: reverse,
-              direction: .left,
+              origin: Alignment.centerLeft,
               distance: -160.0,
               child: SizedBox(key: boxKey, width: 300, height: 100),
             ),
@@ -265,7 +265,7 @@ void main() {
         EcTransition.blur(sigma: 6.0, fadeStrength: 0.0),
         EcTransition.float(
           scale: 0.9,
-          alignment: Alignment.center,
+          anchor: Alignment.center,
           fadeStrength: 0.5,
         ),
       ]),
@@ -293,7 +293,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: _BuildCounter(
                     onBuild: () => buildCount++,
                     child: const SizedBox(width: 200, height: 100),
@@ -342,7 +342,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(
                     width: 200,
                     height: 100,
@@ -389,7 +389,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(key: boxKey, width: 200, height: 100),
                 ),
               ),
@@ -452,7 +452,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(key: boxKey, width: 200, height: 100),
                 ),
               ),
@@ -486,7 +486,7 @@ void main() {
   // ===========================================================================
 
   testWidgets(
-    'all transitions handle all 4 directions and overshoot values safely',
+    'all transitions handle all 9 origins and overshoot values safely',
     (tester) async {
       final controller = AnimationController(
         vsync: const TestVSync(),
@@ -497,16 +497,26 @@ void main() {
       addTearDown(controller.dispose);
 
       for (final (name, transition) in allBuiltInTransitions) {
-        for (final direction in AxisDirection.values) {
+        for (final origin in const [
+          Alignment.topLeft,
+          Alignment.topCenter,
+          Alignment.topRight,
+          Alignment.centerLeft,
+          Alignment.center,
+          Alignment.centerRight,
+          Alignment.bottomLeft,
+          Alignment.bottomCenter,
+          Alignment.bottomRight,
+        ]) {
           await tester.pumpWidget(
             wrap(
               KeyedSubtree(
-                key: ValueKey('${name}_$direction'),
+                key: ValueKey('${name}_$origin'),
                 child: Builder(
                   builder: (context) => transition.build(
                     context: context,
                     animation: controller,
-                    direction: direction,
+                    origin: origin,
                     child: const SizedBox(width: 200, height: 100),
                   ),
                 ),
@@ -519,7 +529,7 @@ void main() {
             expect(
               tester.takeException(),
               isNull,
-              reason: '$name ($direction) threw at value=$value',
+              reason: '$name ($origin) threw at value=$value',
             );
           }
         }
@@ -547,11 +557,11 @@ void main() {
           builder: (context) =>
               const EcTransition.float(
                 scale: 0.5,
-                alignment: Alignment.center,
+                anchor: Alignment.center,
               ).build(
                 context: context,
                 animation: controller,
-                direction: .left,
+                origin: Alignment.centerLeft,
                 child: SizedBox(key: boxKey, width: 200, height: 100),
               ),
         ),
@@ -561,7 +571,7 @@ void main() {
   });
 
   testWidgets(
-    'perspective supports oppositeEdge (cube), hideBack (flip), and rotationAxis (tilt)',
+    'perspective supports oppositeOrigin (cube), hideBack (flip), and rotationAxis (tilt)',
     (tester) async {
       final controller = AnimationController(
         vsync: const TestVSync(),
@@ -577,12 +587,12 @@ void main() {
                 const EcTransition.perspective(
                   angle: -90.0,
                   perspective: 0.0,
-                  oppositeEdge: true,
+                  oppositeOrigin: true,
                   translateFactor: 1.0,
                 ).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(key: cubeKey, width: 200, height: 100),
                 ),
           ),
@@ -598,13 +608,13 @@ void main() {
             builder: (context) =>
                 const EcTransition.perspective(
                   angle: 180.0,
-                  alignment: Alignment.center,
+                  anchor: Alignment.center,
                   translateFactor: 0.0,
                   hideBack: true,
                 ).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: GestureDetector(
                     onTap: () => taps++,
                     child: const SizedBox(
@@ -635,12 +645,12 @@ void main() {
                   angle: 60.0,
                   perspective: 0.0,
                   rotationAxis: .horizontal,
-                  alignment: Alignment.bottomCenter,
+                  anchor: Alignment.bottomCenter,
                   translateFactor: 0.0,
                 ).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(key: tiltKey, width: 200, height: 100),
                 ),
           ),
@@ -671,7 +681,7 @@ void main() {
               const EcTransition.wipe(parallaxFactor: 0.4).build(
                 context: context,
                 animation: controller,
-                direction: .left,
+                origin: Alignment.centerLeft,
                 child: SizedBox(key: boxKey, width: 200, height: 100),
               ),
         ),
@@ -707,7 +717,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: SizedBox(key: boxKey, width: 200, height: 100),
                 ),
               ),
@@ -728,7 +738,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   distance: 120.0,
                   child: SizedBox(key: boxKey, width: 200, height: 100),
                 ),
@@ -755,7 +765,7 @@ void main() {
                 ).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   distance: 120.0,
                   child: SizedBox(key: blurKey, width: 200, height: 100),
                 ),
@@ -786,7 +796,7 @@ void main() {
               ).build(
                 context: context,
                 animation: controller,
-                direction: .left,
+                origin: Alignment.centerLeft,
                 child: SizedBox(key: boxKey, width: 200, height: 100),
               ),
         ),
@@ -820,7 +830,7 @@ void main() {
               const EcTransition.skew(skew: 0.3, translateFactor: 0.0).build(
                 context: context,
                 animation: controller,
-                direction: .right,
+                origin: Alignment.centerRight,
                 child: SizedBox(key: boxKey, width: 200, height: 100),
               ),
         ),
@@ -856,7 +866,7 @@ void main() {
           builder: (context) => const EcTransition.stretch().build(
             context: context,
             animation: controller,
-            direction: .left,
+            origin: Alignment.centerLeft,
             child: GestureDetector(
               onTap: () => taps++,
               child: SizedBox(
@@ -917,7 +927,7 @@ void main() {
       ),
       (
         'circularReveal',
-        const EcTransition.circularReveal(alignment: Alignment.centerLeft),
+        const EcTransition.circularReveal(anchor: Alignment.centerLeft),
         const Offset(50, 50),
         const Offset(190, 95),
       ),
@@ -934,7 +944,7 @@ void main() {
               builder: (context) => transition.build(
                 context: context,
                 animation: controller,
-                direction: .left,
+                origin: Alignment.centerLeft,
                 child: GestureDetector(
                   onTap: () => taps++,
                   child: const SizedBox(
@@ -984,13 +994,13 @@ void main() {
                 EcTransition.none(),
                 EcTransition.float(
                   scale: 0.5,
-                  alignment: Alignment.center,
+                  anchor: Alignment.center,
                   fadeStrength: 0.0,
                 ),
               ]).build(
                 context: context,
                 animation: controller,
-                direction: .left,
+                origin: Alignment.centerLeft,
                 child: SizedBox(key: boxKey, width: 200, height: 100),
               ),
         ),
@@ -1008,7 +1018,7 @@ void main() {
     Widget customBuilder(
       BuildContext context,
       Animation<double> animation,
-      AxisDirection direction,
+      AlignmentGeometry origin,
       double? distance,
       Widget child,
     ) => child;
@@ -1035,9 +1045,9 @@ void main() {
         const EcTransition.slide(translateFactor: 0.8, fadeStrength: 0.2),
       ),
       (
-        const EcTransition.float(scale: 0.8, alignment: Alignment.center),
-        const EcTransition.float(scale: 0.8, alignment: Alignment.center),
-        const EcTransition.float(scale: 0.8, alignment: Alignment.topLeft),
+        const EcTransition.float(scale: 0.8, anchor: Alignment.center),
+        const EcTransition.float(scale: 0.8, anchor: Alignment.center),
+        const EcTransition.float(scale: 0.8, anchor: Alignment.topLeft),
       ),
       (
         const EcTransition.fade(minOpacity: 0.1),
@@ -1052,19 +1062,19 @@ void main() {
       (
         const EcTransition.perspective(
           angle: 20,
-          oppositeEdge: true,
+          oppositeOrigin: true,
           rotationAxis: .horizontal,
           hideBack: true,
         ),
         const EcTransition.perspective(
           angle: 20,
-          oppositeEdge: true,
+          oppositeOrigin: true,
           rotationAxis: .horizontal,
           hideBack: true,
         ),
         const EcTransition.perspective(
           angle: 20,
-          oppositeEdge: false,
+          oppositeOrigin: false,
           rotationAxis: .horizontal,
           hideBack: true,
         ),
@@ -1153,7 +1163,7 @@ void main() {
   // Shell widgets & route
   // ===========================================================================
 
-  group('EcAnimatedTransition', () {
+  group('EcTransitionAnimated', () {
     testWidgets(
       'animates visible toggle with zero per-frame child rebuilds and unmounts when maintainState is false',
       (tester) async {
@@ -1167,7 +1177,7 @@ void main() {
             textDirection: .ltr,
             child: ValueListenableBuilder<bool>(
               valueListenable: visible,
-              builder: (context, isVisible, child) => EcAnimatedTransition(
+              builder: (context, isVisible, child) => EcTransitionAnimated(
                 visible: isVisible,
                 transition: const EcTransition.slide(fadeStrength: 0.5),
                 duration: const Duration(milliseconds: 200),
@@ -1229,7 +1239,7 @@ void main() {
               alignment: .topLeft,
               child: ValueListenableBuilder<bool>(
                 valueListenable: visible,
-                builder: (context, isVisible, child) => EcAnimatedTransition(
+                builder: (context, isVisible, child) => EcTransitionAnimated(
                   visible: isVisible,
                   transition: const EcTransition.fade(),
                   duration: const Duration(milliseconds: 100),
@@ -1274,13 +1284,13 @@ void main() {
           textDirection: .ltr,
           child: Align(
             alignment: .topLeft,
-            child: EcAnimatedTransition(
+            child: EcTransitionAnimated(
               visible: true,
               animateOnInit: true,
               curve: Curves.linear,
               duration: const Duration(milliseconds: 200),
               transition: const EcTransition.slide(),
-              direction: .left,
+              origin: Alignment.centerLeft,
               child: SizedBox(key: boxKey, width: 200, height: 100),
             ),
           ),
@@ -1312,7 +1322,7 @@ void main() {
 
         const flip = EcTransition.perspective(
           angle: 180.0,
-          alignment: Alignment.center,
+          anchor: Alignment.center,
           translateFactor: 0.0,
           hideBack: true,
         );
@@ -1354,8 +1364,8 @@ void main() {
                   builder: (context, second, _) => EcTransitionCrossFade(
                     showSecond: second,
                     firstTransition: flip,
-                    direction: .left,
-                    oppositeDirection: true,
+                    origin: Alignment.centerLeft,
+                    oppositeOrigin: true,
                     duration: const Duration(milliseconds: 200),
                     onEnd: () => endCalls++,
                     firstChild: frontCard,
@@ -1457,7 +1467,7 @@ void main() {
               secondaryTransition: const EcTransition.slide(
                 translateFactor: 0.3,
               ),
-              direction: .right,
+              origin: Alignment.centerRight,
               curve: Curves.linear,
               transitionDuration: const Duration(milliseconds: 200),
               builder: (_) => _BuildCounter(
@@ -1477,7 +1487,7 @@ void main() {
         navKey.currentState!.push(
           EcTransitionPageRoute<void>(
             transition: const EcTransition.slide(),
-            direction: .right,
+            origin: Alignment.centerRight,
             curve: Curves.linear,
             transitionDuration: const Duration(milliseconds: 200),
             builder: (_) => _BuildCounter(
@@ -1534,7 +1544,7 @@ void main() {
           name: '/page1',
           transition: const EcTransition.slide(),
           secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
-          direction: .right,
+          origin: Alignment.centerRight,
           curve: Curves.linear,
           transitionDuration: const Duration(milliseconds: 200),
           child: _BuildCounter(
@@ -1547,7 +1557,7 @@ void main() {
           key: const ValueKey('page2'),
           name: '/page2',
           transition: const EcTransition.slide(),
-          direction: .right,
+          origin: Alignment.centerRight,
           curve: Curves.linear,
           transitionDuration: const Duration(milliseconds: 200),
           child: _BuildCounter(
@@ -1632,7 +1642,7 @@ void main() {
                 builder: (context) => transition.build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: const SizedBox(width: 200, height: 100),
                 ),
               ),
@@ -1710,7 +1720,7 @@ void main() {
                   const EcTransition.wipe(clipOverflow: 20.0).build(
                     context: context,
                     animation: controller,
-                    direction: .left,
+                    origin: Alignment.centerLeft,
                     child: SizedBox(
                       key: key,
                       width: 100,
@@ -1775,7 +1785,7 @@ void main() {
                   builder: (context) => transition.build(
                     context: context,
                     animation: controller,
-                    direction: .left,
+                    origin: Alignment.centerLeft,
                     child: _BuildCounter(
                       onBuild: () => builds++,
                       child: SizedBox(
@@ -1804,7 +1814,17 @@ void main() {
           // ignore: invalid_use_of_protected_member
           expect(renderObj.alwaysNeedsCompositing, isFalse);
 
-          for (final dir in AxisDirection.values) {
+          for (final dir in const [
+            Alignment.topLeft,
+            Alignment.topCenter,
+            Alignment.topRight,
+            Alignment.centerLeft,
+            Alignment.center,
+            Alignment.centerRight,
+            Alignment.bottomLeft,
+            Alignment.bottomCenter,
+            Alignment.bottomRight,
+          ]) {
             await tester.pumpWidget(
               wrap(
                 KeyedSubtree(
@@ -1813,7 +1833,7 @@ void main() {
                     builder: (context) => transition.build(
                       context: context,
                       animation: controller,
-                      direction: dir,
+                      origin: dir,
                       child: _BuildCounter(
                         onBuild: () => builds++,
                         child: SizedBox(
@@ -1861,7 +1881,7 @@ void main() {
                 const EcTransition.shatter(shape: .triangle).build(
                   context: context,
                   animation: controller,
-                  direction: .left,
+                  origin: Alignment.centerLeft,
                   child: GestureDetector(
                     onTap: () => taps++,
                     child: const SizedBox(
@@ -1996,7 +2016,7 @@ void main() {
                   ).build(
                     context: context,
                     animation: controller,
-                    direction: .left,
+                    origin: Alignment.centerLeft,
                     child: const SizedBox(
                       width: 160,
                       height: 100,
@@ -2038,8 +2058,8 @@ void main() {
                 transitionKey: c.transitionKey,
                 transition: c.transition,
                 secondaryTransition: c.secondaryTransition,
-                direction: c.direction,
-                oppositeSecondaryDirection: c.oppositeSecondaryDirection,
+                origin: c.origin,
+                oppositeSecondaryOrigin: c.oppositeSecondaryOrigin,
                 reverse: c.reverse,
                 duration: c.duration,
                 reverseDuration: c.reverseDuration,
@@ -2171,7 +2191,7 @@ void main() {
                 secondaryTransition: const EcTransition.slide(
                   translateFactor: 0.3,
                 ),
-                direction: .right,
+                origin: Alignment.centerRight,
                 curve: Curves.linear,
                 duration: const Duration(milliseconds: 200),
                 onEnd: () => ends++,
@@ -2222,7 +2242,7 @@ void main() {
     );
 
     testWidgets(
-      'secondaryTransition supports null fallback, none, and oppositeSecondaryDirection=false',
+      'secondaryTransition supports null fallback, none, and oppositeSecondaryOrigin=false',
       (tester) async {
         final aKey = GlobalKey();
         final bKey = GlobalKey();
@@ -2230,7 +2250,7 @@ void main() {
           _SwitcherCase(
             transitionKey: '1',
             transition: const EcTransition.slide(),
-            direction: .right,
+            origin: Alignment.centerRight,
             curve: Curves.linear,
             duration: const Duration(milliseconds: 200),
             child: SizedBox(key: aKey, width: 200, height: 100),
@@ -2246,8 +2266,8 @@ void main() {
                 transitionKey: c.transitionKey,
                 transition: c.transition,
                 secondaryTransition: c.secondaryTransition,
-                direction: c.direction,
-                oppositeSecondaryDirection: c.oppositeSecondaryDirection,
+                origin: c.origin,
+                oppositeSecondaryOrigin: c.oppositeSecondaryOrigin,
                 curve: c.curve,
                 duration: c.duration,
                 child: c.child,
@@ -2260,7 +2280,7 @@ void main() {
         config.value = _SwitcherCase(
           transitionKey: '2',
           transition: const EcTransition.slide(),
-          direction: .right,
+          origin: Alignment.centerRight,
           curve: Curves.linear,
           duration: const Duration(milliseconds: 200),
           child: SizedBox(key: bKey, width: 200, height: 100),
@@ -2277,7 +2297,7 @@ void main() {
           transitionKey: '3',
           transition: const EcTransition.slide(),
           secondaryTransition: const EcTransition.none(),
-          direction: .right,
+          origin: Alignment.centerRight,
           curve: Curves.linear,
           duration: const Duration(milliseconds: 200),
           child: SizedBox(key: cKey, width: 200, height: 100),
@@ -2288,14 +2308,14 @@ void main() {
         expect(tester.getTopLeft(find.byKey(cKey)).dx, closeTo(100.0, 0.5));
         await tester.pumpAndSettle();
 
-        // oppositeSecondaryDirection: false shares direction (.right).
+        // oppositeSecondaryOrigin: false shares direction (.right).
         final dKey = GlobalKey();
         config.value = _SwitcherCase(
           transitionKey: '4',
           transition: const EcTransition.slide(),
           secondaryTransition: const EcTransition.slide(translateFactor: 0.4),
-          direction: .right,
-          oppositeSecondaryDirection: false,
+          origin: Alignment.centerRight,
+          oppositeSecondaryOrigin: false,
           curve: Curves.linear,
           duration: const Duration(milliseconds: 200),
           child: SizedBox(key: dKey, width: 200, height: 100),
@@ -2321,7 +2341,7 @@ void main() {
             transitionKey: 'detail',
             transition: const EcTransition.slide(),
             secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
-            direction: .right,
+            origin: Alignment.centerRight,
             duration: const Duration(milliseconds: 100),
             reverseDuration: const Duration(milliseconds: 400),
             curve: Curves.linear,
@@ -2348,7 +2368,7 @@ void main() {
                 transitionKey: c.transitionKey,
                 transition: c.transition,
                 secondaryTransition: c.secondaryTransition,
-                direction: c.direction,
+                origin: c.origin,
                 reverse: c.reverse,
                 duration: c.duration,
                 reverseDuration: c.reverseDuration,
@@ -2364,7 +2384,7 @@ void main() {
           transitionKey: 'prev',
           transition: const EcTransition.slide(),
           secondaryTransition: const EcTransition.slide(translateFactor: 0.3),
-          direction: .right,
+          origin: Alignment.centerRight,
           reverse: true,
           duration: const Duration(milliseconds: 100),
           reverseDuration: const Duration(milliseconds: 400),
@@ -2494,6 +2514,359 @@ void main() {
       },
     );
   });
+
+  group('2D origin, center, corners, RTL & clamping', () {
+    testWidgets(
+      'center origin produces zero translation, no NaN distance, and no resting/idle slide layer',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+        final boxKey = GlobalKey();
+
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.slide().build(
+                context: context,
+                animation: controller,
+                origin: Alignment.center,
+                distance: 120.0,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byKey(boxKey)), Offset.zero);
+        final slideBox = tester.renderObject<RenderProxyBox>(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_EcMatrixTransitionWidget',
+          ),
+        );
+        // ignore: invalid_use_of_protected_member
+        expect(slideBox.alwaysNeedsCompositing, isFalse);
+
+        // Centered float zooms symmetrically with zero translation even when distance is set.
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.float(scale: 0.5).build(
+                context: context,
+                animation: controller,
+                origin: Alignment.center,
+                distance: 120.0,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(25.0, 0.001));
+        expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(12.5, 0.001));
+
+        // Centered stretch scales uniformly in 2D.
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) =>
+                  const EcTransition.stretch(minScale: 0.5).build(
+                    context: context,
+                    animation: controller,
+                    origin: Alignment.center,
+                    child: SizedBox(key: boxKey, width: 200, height: 100),
+                  ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(25.0, 0.001));
+        expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(12.5, 0.001));
+
+        // Centered wipe/curtain/pillReveal/circularReveal/perspective/rotate/skew/arc/shatter all render cleanly.
+        for (final transition in const [
+          EcTransition.wipe(parallaxFactor: 0.5),
+          EcTransition.curtain(),
+          EcTransition.pillReveal(),
+          EcTransition.circularReveal(),
+          EcTransition.perspective(angle: 20),
+          EcTransition.rotate(angle: 12),
+          EcTransition.skew(skew: 0.2),
+          EcTransition.arc(arcOffset: 24, angle: 8),
+          EcTransition.shatter(shape: .triangle, tileSize: 40),
+        ]) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  origin: Alignment.center,
+                  distance: 100.0,
+                  child: const SizedBox(
+                    width: 200,
+                    height: 100,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFF00AAFF)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$transition');
+        }
+      },
+    );
+
+    testWidgets(
+      'diagonal corners compute fractional and Euclidean distance, 2D clips, 3D axis, skew, arc, and shatter',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+        final boxKey = GlobalKey();
+
+        // Fractional translation at bottomRight: (0.5 * 200, 0.5 * 100) = (100, 50)
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.slide().build(
+                context: context,
+                animation: controller,
+                origin: Alignment.bottomRight,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(100.0, 0.001));
+        expect(tester.getTopLeft(find.byKey(boxKey)).dy, closeTo(50.0, 0.001));
+
+        // Fixed Euclidean distance at topLeft: (-1/sqrt(2), -1/sqrt(2)) * 0.5 * 100
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.slide().build(
+                context: context,
+                animation: controller,
+                origin: Alignment.topLeft,
+                distance: 100.0,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+        const expectedDiag = -50.0 / 1.4142135623730951;
+        expect(
+          tester.getTopLeft(find.byKey(boxKey)).dx,
+          closeTo(expectedDiag, 0.01),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(boxKey)).dy,
+          closeTo(expectedDiag, 0.01),
+        );
+
+        // Diagonal perspective with oppositeOrigin, 2D stretch, wipe, curtain, skew, arc, and shatter.
+        for (final transition in const [
+          EcTransition.perspective(angle: 35, oppositeOrigin: true),
+          EcTransition.stretch(minScale: 0.5),
+          EcTransition.wipe(parallaxFactor: 0.2),
+          EcTransition.curtain(),
+          EcTransition.pillReveal(),
+          EcTransition.skew(skew: 0.25),
+          EcTransition.arc(arcOffset: 30, angle: 6),
+          EcTransition.shatter(shape: .square, tileSize: 40),
+        ]) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  origin: Alignment.topLeft,
+                  distance: 80.0,
+                  child: const SizedBox(
+                    width: 160,
+                    height: 100,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFF4F46E5)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$transition');
+        }
+
+        // Diagonal wipe hit-tests inside corner region and rejects opposite corner.
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) => const EcTransition.wipe().build(
+                context: context,
+                animation: controller,
+                origin: Alignment.topLeft,
+                child: SizedBox(width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+        expect(tester.hitTestOnBinding(const Offset(50, 25)).path, isNotEmpty);
+        expect(
+          tester
+              .hitTestOnBinding(const Offset(180, 90))
+              .path
+              .any(
+                (entry) =>
+                    entry.target.runtimeType.toString() ==
+                    '_RenderEcClipRectTransition',
+              ),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'RTL AlignmentDirectional resolves per Directionality and negates cleanly in shells',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+        final boxKey = GlobalKey();
+
+        Widget buildSlide(TextDirection dir) => Directionality(
+          textDirection: dir,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Builder(
+              builder: (context) => const EcTransition.slide().build(
+                context: context,
+                animation: controller,
+                origin: AlignmentDirectional.centerStart,
+                child: SizedBox(key: boxKey, width: 200, height: 100),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildSlide(.ltr));
+        expect(
+          tester.getTopLeft(find.byKey(boxKey)).dx,
+          closeTo(-100.0, 0.001),
+        );
+
+        await tester.pumpWidget(buildSlide(.rtl));
+        expect(tester.getTopLeft(find.byKey(boxKey)).dx, closeTo(100.0, 0.001));
+
+        // CrossFade negates AlignmentDirectional cleanly in RTL.
+        AlignmentGeometry? firstOrigin;
+        AlignmentGeometry? secondOrigin;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .rtl,
+            child: EcTransitionCrossFade(
+              showSecond: false,
+              origin: AlignmentDirectional.centerStart,
+              oppositeOrigin: true,
+              firstTransition: EcTransition.custom((
+                context,
+                animation,
+                origin,
+                distance,
+                child,
+              ) {
+                firstOrigin = origin;
+                return child;
+              }),
+              secondTransition: EcTransition.custom((
+                context,
+                animation,
+                origin,
+                distance,
+                child,
+              ) {
+                secondOrigin = origin;
+                return child;
+              }),
+              firstChild: const Text('A'),
+              secondChild: const Text('B'),
+            ),
+          ),
+        );
+        expect(firstOrigin, AlignmentDirectional.centerStart);
+        // Trigger second slot mount.
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: .rtl,
+            child: EcTransitionCrossFade(
+              showSecond: true,
+              origin: AlignmentDirectional.centerStart,
+              oppositeOrigin: true,
+              firstTransition: EcTransition.custom((
+                context,
+                animation,
+                origin,
+                distance,
+                child,
+              ) {
+                firstOrigin = origin;
+                return child;
+              }),
+              secondTransition: EcTransition.custom((
+                context,
+                animation,
+                origin,
+                distance,
+                child,
+              ) {
+                secondOrigin = origin;
+                return child;
+              }),
+              firstChild: const Text('A'),
+              secondChild: const Text('B'),
+            ),
+          ),
+        );
+        expect(secondOrigin, -AlignmentDirectional.centerStart);
+      },
+    );
+
+    testWidgets(
+      'out-of-bounds origins clamp safely on wipe, pillReveal, and circularReveal',
+      (tester) async {
+        final controller = AnimationController(
+          vsync: const TestVSync(),
+          value: 0.5,
+        );
+        addTearDown(controller.dispose);
+
+        for (final transition in const [
+          EcTransition.wipe(),
+          EcTransition.pillReveal(),
+          EcTransition.circularReveal(),
+        ]) {
+          await tester.pumpWidget(
+            wrap(
+              Builder(
+                builder: (context) => transition.build(
+                  context: context,
+                  animation: controller,
+                  origin: const Alignment(2.0, -1.5),
+                  child: const SizedBox(width: 200, height: 100),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$transition');
+        }
+      },
+    );
+  });
 }
 
 class _SwitcherCase {
@@ -2502,8 +2875,8 @@ class _SwitcherCase {
     required this.child,
     this.transition = const EcTransition.fade(),
     this.secondaryTransition,
-    this.direction = .right,
-    this.oppositeSecondaryDirection = true,
+    this.origin = Alignment.centerRight,
+    this.oppositeSecondaryOrigin = true,
     this.reverse = false,
     this.duration = const Duration(milliseconds: 300),
     this.reverseDuration,
@@ -2515,8 +2888,8 @@ class _SwitcherCase {
   final Widget child;
   final EcTransition transition;
   final EcTransition? secondaryTransition;
-  final AxisDirection direction;
-  final bool oppositeSecondaryDirection;
+  final AlignmentGeometry origin;
+  final bool oppositeSecondaryOrigin;
   final bool reverse;
   final Duration duration;
   final Duration? reverseDuration;

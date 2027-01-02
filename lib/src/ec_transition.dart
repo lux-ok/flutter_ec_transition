@@ -28,12 +28,12 @@ enum EcShatterShape {
 }
 
 /// Signature for a custom widget transition driven by a standard Flutter
-/// [Animation] (`0.0` = closed/dismissed, `1.0` = open/completed) and an
-/// [AxisDirection].
+/// [Animation] (`0.0` = closed/dismissed, `1.0` = open/completed) and a 2D
+/// [AlignmentGeometry] [origin].
 typedef EcTransitionBuilder = Widget Function(
   BuildContext context,
   Animation<double> animation,
-  AxisDirection direction,
+  AlignmentGeometry origin,
   double? distance,
   Widget child,
 );
@@ -42,10 +42,12 @@ typedef EcTransitionBuilder = Widget Function(
 /// transition builder collection.
 ///
 /// Works directly with Flutter's standard [Animation<double>] and
-/// [AxisDirection], with no subclassing required. Built-in transitions drive
-/// specialized [RenderProxyBox] objects directly from [Animation] listeners
-/// without per-frame `setState` or widget rebuilds, and short-circuit to zero
-/// compositing/layer overhead at rest (`animation.value == 1.0`).
+/// [AlignmentGeometry] origins (4 edges, center, 4 corners, arbitrary 2D
+/// coordinates, or RTL-aware [AlignmentDirectional]), with no subclassing
+/// required. Built-in transitions drive specialized [RenderProxyBox] objects
+/// directly from [Animation] listeners without per-frame `setState` or widget
+/// rebuilds, and short-circuit to zero compositing/layer overhead at rest
+/// (`animation.value == 1.0`).
 sealed class EcTransition {
   const EcTransition();
 
@@ -71,7 +73,7 @@ sealed class EcTransition {
   // Slide / Scale / Fade transitions
   // ---------------------------------------------------------------------------
 
-  /// Directional slide transition with optional fade.
+  /// Directional slide transition along [origin] with optional fade.
   ///
   /// * [translateFactor]: Translation multiplier relative to the child's own
   ///   size (when `distance` is `null`) or to `distance` (when provided).
@@ -82,19 +84,20 @@ sealed class EcTransition {
     double fadeStrength,
   }) = _EcSlideTransition;
 
-  /// Floating scale transition anchored to [alignment] (defaults to
-  /// [direction]'s edge), with optional directional translation and fade.
+  /// Floating scale transition anchored to [anchor] (defaults to [origin]),
+  /// with optional directional translation and fade.
   ///
   /// * [scale]: Target scale when `animation.value == 0.0`. Defaults to `0.9`.
-  ///   Pass values `> 1.0` to drop in from the foreground, or set
-  ///   `alignment: Alignment.center` for a centered zoom effect.
-  /// * [alignment]: Scale anchor. Defaults to the edge matching [direction].
+  ///   Pass values `> 1.0` to drop in from the foreground, or pass
+  ///   `origin: Alignment.center` / `anchor: Alignment.center` for a centered
+  ///   zoom effect.
+  /// * [anchor]: Scale pivot override. Defaults to the resolved [origin].
   /// * [translateFactor]: Translation multiplier. When `null`, defaults to
   ///   `1.0` when `distance` is provided and `0.0` when `distance` is `null`.
   /// * [fadeStrength]: Fade intensity (`0.0` to `1.0`). `0.0` disables fading.
   const factory EcTransition.float({
     double scale,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double? translateFactor,
     double fadeStrength,
   }) = _EcFloatTransition;
@@ -102,17 +105,18 @@ sealed class EcTransition {
   /// Opacity fade transition from [minOpacity] (`0.0`) to `1.0`.
   const factory EcTransition.fade({double minOpacity}) = _EcFadeTransition;
 
-  /// Single-axis scale transition along [direction]'s primary axis, with
-  /// optional directional translation and fade.
+  /// Axis-aware scale transition along [origin], with optional translation and
+  /// fade.
   ///
-  /// Scales horizontally for [AxisDirection.left]/[AxisDirection.right] and
-  /// vertically for [AxisDirection.up]/[AxisDirection.down].
+  /// Scales horizontally on left/right origins, vertically on top/bottom
+  /// origins, and uniformly in 2D on center or diagonal corner origins.
   ///
+  /// * [anchor]: Scale pivot override. Defaults to the resolved [origin].
   /// * [translateFactor]: Translation multiplier. When `null`, defaults to
   ///   `1.0` when `distance` is provided and `0.0` when `distance` is `null`.
   const factory EcTransition.stretch({
     double minScale,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double? translateFactor,
     double fadeStrength,
   }) = _EcStretchTransition;
@@ -121,16 +125,16 @@ sealed class EcTransition {
   // 3D & 2D Spatial transitions
   // ---------------------------------------------------------------------------
 
-  /// 3D perspective rotation transition hinged on [alignment] (defaults to
-  /// [direction]'s edge, or the opposite edge when [oppositeEdge] is `true`),
-  /// with optional scaling, directional translation, back-face culling, and
-  /// fade.
+  /// 3D perspective rotation transition hinged on [anchor] (defaults to
+  /// [origin], or `-origin` when [oppositeOrigin] is `true`), with optional
+  /// scaling, translation, back-face culling, and fade.
   ///
-  /// When [rotationAxis] is `null`, horizontal directions (`left`/`right`)
-  /// rotate around the Y axis and vertical directions (`up`/`down`) rotate
-  /// around the X axis. Set [rotationAxis] to override the axis explicitly
-  /// (e.g., `Axis.horizontal` for pitch/tilt on all sides). Pass a negative
-  /// [angle] to invert the rotation direction.
+  /// When [rotationAxis] is `null`, left/right (and center) origins rotate
+  /// around the Y axis, top/bottom origins rotate around the X axis, and
+  /// diagonal origins rotate around the perpendicular in-plane 3D axis. Set
+  /// [rotationAxis] to override the axis explicitly (e.g., `Axis.horizontal`
+  /// for pitch/tilt on all sides). Pass a negative [angle] to invert the
+  /// rotation direction.
   ///
   /// * [hideBack]: When `true`, skips painting and hit-testing while the
   ///   rotation angle magnitude is `>= 90°` (useful for card flips).
@@ -138,22 +142,22 @@ sealed class EcTransition {
     double scale,
     double angle,
     double perspective,
-    AlignmentGeometry? alignment,
-    bool oppositeEdge,
+    AlignmentGeometry? anchor,
+    bool oppositeOrigin,
     Axis? rotationAxis,
     bool hideBack,
     double translateFactor,
     double fadeStrength,
   }) = _EcPerspectiveTransition;
 
-  /// 2D Z-axis rotation transition with optional scaling, directional
-  /// translation, and fade.
+  /// 2D Z-axis rotation transition with optional scaling, translation, and
+  /// fade.
   ///
   /// Pass a negative [angle] to invert the rotation direction.
   const factory EcTransition.rotate({
     double scale,
     double angle,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double translateFactor,
     double fadeStrength,
   }) = _EcRotateTransition;
@@ -162,7 +166,7 @@ sealed class EcTransition {
   // Clip & Reveal transitions
   // ---------------------------------------------------------------------------
 
-  /// Directional rectangular clip reveal expanding from [direction]'s edge,
+  /// Rectangular clip reveal expanding from [origin] (edge, center, or corner),
   /// with optional inner-content parallax offset, fade, and overflow margin.
   ///
   /// * [parallaxFactor]: Inner translation multiplier relative to the child's
@@ -177,20 +181,21 @@ sealed class EcTransition {
     double clipOverflow,
   }) = _EcWipeTransition;
 
-  /// Expanding circular reveal clipped from [alignment] (defaults to
-  /// [direction]'s edge) out to the farthest corner.
+  /// Expanding circular reveal clipped from [anchor] (defaults to [origin])
+  /// out to the farthest corner.
   ///
   /// * [clipOverflow]: Extra padding (in logical pixels) added around the
   ///   child bounds so overflowing `BoxShadow` decorations are included in the
   ///   circular reveal. Defaults to `0.0`.
   const factory EcTransition.circularReveal({
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double minRadius,
     double fadeStrength,
     double clipOverflow,
   }) = _EcCircularRevealTransition;
 
-  /// Rounded-pill morph reveal expanding from [alignment] to the full bounds.
+  /// Rounded-pill morph reveal expanding from [anchor] (defaults to [origin])
+  /// to the full bounds.
   ///
   /// * [endRadius]: Corner radius at `animation.value == 1.0`. Defaults to
   ///   `0.0`. Match the child's corner radius to prevent corner shadows from
@@ -202,13 +207,14 @@ sealed class EcTransition {
     double startRadius,
     double endRadius,
     double crossAxisScale,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double fadeStrength,
     double clipOverflow,
   }) = _EcPillRevealTransition;
 
-  /// Center-out split rectangular reveal along [axis] (defaults to the axis of
-  /// [direction]).
+  /// Center-out split rectangular reveal along [axis] (when `null`, splits
+  /// horizontally on left/right origins, vertically on top/bottom origins, and
+  /// expands in 2D from the center on center/corner origins).
   ///
   /// * [clipOverflow]: Extra padding (in logical pixels) added around all four
   ///   sides of the clip region so overflowing `BoxShadow` decorations are not
@@ -224,7 +230,7 @@ sealed class EcTransition {
   // ---------------------------------------------------------------------------
 
   /// Gaussian focus blur transition resolving to sharp at rest, with optional
-  /// scale, directional translation, and fade.
+  /// scale, translation along [origin], and fade.
   ///
   /// Uses [ui.ImageFilter.blur] on the child itself (not a `BackdropFilter`).
   ///
@@ -246,8 +252,8 @@ sealed class EcTransition {
     double fadeStrength,
   }) = _EcSkewTransition;
 
-  /// Parabolic arc flight transition combining directional translation with a
-  /// perpendicular sine curve and optional Z rotation.
+  /// Parabolic arc flight transition combining translation along [origin] with
+  /// a perpendicular sine curve and optional Z rotation.
   const factory EcTransition.arc({
     double arcOffset,
     double translateFactor,
@@ -263,6 +269,9 @@ sealed class EcTransition {
   /// and disposes it immediately upon returning to rest (`value >= 1.0`),
   /// detaching, or disposing. Falls back to an opacity fade when the child
   /// does not support rasterization (e.g., `PlatformView`).
+  ///
+  /// When [origin] resolves to `Alignment.center`, fragments burst radially
+  /// outward from the center in 360° with zero directional drift.
   ///
   /// * [shape]: Fragment geometry ([EcShatterShape.square],
   ///   [EcShatterShape.triangle], or [EcShatterShape.shard]).
@@ -319,11 +328,11 @@ sealed class EcTransition {
   bool get isNone => false;
 
   /// Wraps [child] with the configured transition driven by [animation],
-  /// [direction], and an optional fixed pixel [distance].
+  /// [origin], and an optional fixed pixel [distance].
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   });
@@ -335,7 +344,7 @@ sealed class EcTransition {
   /// Builds a directional slide transition directly from [animation].
   static Widget buildSlide({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double translateFactor = 1.0,
     double fadeStrength = 0.0,
     double? distance,
@@ -347,7 +356,7 @@ sealed class EcTransition {
     );
     return _EcSlideTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
       distance: distance,
@@ -358,9 +367,9 @@ sealed class EcTransition {
   /// Builds a floating scale transition directly from [animation].
   static Widget buildFloat({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double scale = 0.9,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double? translateFactor,
     double fadeStrength = 0.0,
     double? distance,
@@ -370,14 +379,12 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
     return _EcFloatTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: resolvedOrigin,
       scale: scale,
-      resolvedAlignment: _resolveAlignmentWithoutContext(
-        alignment,
-        _edgeAlignment(direction),
-      ),
+      resolvedAnchor: _resolveAnchorWithoutContext(anchor, resolvedOrigin),
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
       distance: distance,
@@ -402,12 +409,12 @@ sealed class EcTransition {
     );
   }
 
-  /// Builds a single-axis stretch transition directly from [animation].
+  /// Builds an axis-aware stretch transition directly from [animation].
   static Widget buildStretch({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double minScale = 0.0,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double? translateFactor,
     double fadeStrength = 0.0,
     double? distance,
@@ -418,14 +425,12 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
     return _EcStretchTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: resolvedOrigin,
       minScale: minScale,
-      resolvedAlignment: _resolveAlignmentWithoutContext(
-        alignment,
-        _edgeAlignment(direction),
-      ),
+      resolvedAnchor: _resolveAnchorWithoutContext(anchor, resolvedOrigin),
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
       distance: distance,
@@ -436,12 +441,12 @@ sealed class EcTransition {
   /// Builds a 3D perspective rotation transition directly from [animation].
   static Widget buildPerspective({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double scale = 1.0,
     double angle = 15.0,
     double perspective = 0.001,
-    AlignmentGeometry? alignment,
-    bool oppositeEdge = false,
+    AlignmentGeometry? anchor,
+    bool oppositeOrigin = false,
     Axis? rotationAxis,
     bool hideBack = false,
     double translateFactor = 1.0,
@@ -453,16 +458,15 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
-    final fallback = oppositeEdge
-        ? _oppositeEdgeAlignment(direction)
-        : _edgeAlignment(direction);
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
+    final fallback = oppositeOrigin ? -resolvedOrigin : resolvedOrigin;
     return _EcPerspectiveTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: resolvedOrigin,
       scale: scale,
       angle: angle,
       perspective: perspective,
-      resolvedAlignment: _resolveAlignmentWithoutContext(alignment, fallback),
+      resolvedAnchor: _resolveAnchorWithoutContext(anchor, fallback),
       rotationAxis: rotationAxis,
       hideBack: hideBack,
       translateFactor: translateFactor,
@@ -475,10 +479,10 @@ sealed class EcTransition {
   /// Builds a 2D Z-axis rotation transition directly from [animation].
   static Widget buildRotate({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double scale = 1.0,
     double angle = 4.5,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double translateFactor = 1.0,
     double fadeStrength = 0.0,
     double? distance,
@@ -488,14 +492,15 @@ sealed class EcTransition {
       fadeStrength >= 0.0 && fadeStrength <= 1.0,
       'fadeStrength must be between 0.0 and 1.0.',
     );
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
     return _EcRotateTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: resolvedOrigin,
       scale: scale,
       angle: angle,
-      resolvedAlignment: _resolveAlignmentWithoutContext(
-        alignment,
-        _rotateCornerAlignment(direction),
+      resolvedAnchor: _resolveAnchorWithoutContext(
+        anchor,
+        _rotateDefaultAnchor(resolvedOrigin),
       ),
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
@@ -504,10 +509,10 @@ sealed class EcTransition {
     );
   }
 
-  /// Builds a directional wipe clip reveal directly from [animation].
+  /// Builds a rectangular wipe clip reveal directly from [animation].
   static Widget buildWipe({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double parallaxFactor = 0.0,
     double fadeStrength = 0.0,
     double clipOverflow = 0.0,
@@ -521,7 +526,7 @@ sealed class EcTransition {
     assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcWipeTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       parallaxFactor: parallaxFactor,
       fadeStrength: fadeStrength,
       clipOverflow: clipOverflow,
@@ -533,8 +538,8 @@ sealed class EcTransition {
   /// Builds an expanding circular reveal directly from [animation].
   static Widget buildCircularReveal({
     required Animation<double> animation,
-    required AxisDirection direction,
-    AlignmentGeometry? alignment,
+    required AlignmentGeometry origin,
+    AlignmentGeometry? anchor,
     double minRadius = 0.0,
     double fadeStrength = 0.0,
     double clipOverflow = 0.0,
@@ -546,12 +551,10 @@ sealed class EcTransition {
       'fadeStrength must be between 0.0 and 1.0.',
     );
     assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
     return _EcCircularRevealTransition._buildWidget(
       animation: animation,
-      resolvedAlignment: _resolveAlignmentWithoutContext(
-        alignment,
-        _edgeAlignment(direction),
-      ),
+      resolvedAnchor: _resolveAnchorWithoutContext(anchor, resolvedOrigin),
       minRadius: minRadius,
       fadeStrength: fadeStrength,
       clipOverflow: clipOverflow,
@@ -562,11 +565,11 @@ sealed class EcTransition {
   /// Builds a rounded-pill morph reveal directly from [animation].
   static Widget buildPillReveal({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double startRadius = 48.0,
     double endRadius = 0.0,
     double crossAxisScale = 0.4,
-    AlignmentGeometry? alignment,
+    AlignmentGeometry? anchor,
     double fadeStrength = 0.0,
     double clipOverflow = 0.0,
     required Widget child,
@@ -582,16 +585,14 @@ sealed class EcTransition {
       'fadeStrength must be between 0.0 and 1.0.',
     );
     assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
+    final resolvedOrigin = _resolveOriginWithoutContext(origin);
     return _EcPillRevealTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: resolvedOrigin,
       startRadius: startRadius,
       endRadius: endRadius,
       crossAxisScale: crossAxisScale,
-      resolvedAlignment: _resolveAlignmentWithoutContext(
-        alignment,
-        _edgeAlignment(direction),
-      ),
+      resolvedAnchor: _resolveAnchorWithoutContext(anchor, resolvedOrigin),
       fadeStrength: fadeStrength,
       clipOverflow: clipOverflow,
       child: child,
@@ -601,7 +602,7 @@ sealed class EcTransition {
   /// Builds a center-out curtain clip reveal directly from [animation].
   static Widget buildCurtain({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     Axis? axis,
     double fadeStrength = 0.0,
     double clipOverflow = 0.0,
@@ -614,7 +615,8 @@ sealed class EcTransition {
     assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
     return _EcCurtainTransition._buildWidget(
       animation: animation,
-      axis: axis ?? axisDirectionToAxis(direction),
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
+      axis: axis,
       fadeStrength: fadeStrength,
       clipOverflow: clipOverflow,
       child: child,
@@ -624,7 +626,7 @@ sealed class EcTransition {
   /// Builds a Gaussian focus blur transition directly from [animation].
   static Widget buildBlur({
     required Animation<double> animation,
-    AxisDirection direction = .left,
+    AlignmentGeometry origin = Alignment.centerLeft,
     double sigma = 12.0,
     double scale = 1.0,
     double? translateFactor,
@@ -640,7 +642,7 @@ sealed class EcTransition {
     );
     return _EcBlurTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       sigma: sigma,
       scale: scale,
       translateFactor: translateFactor,
@@ -654,7 +656,7 @@ sealed class EcTransition {
   /// Builds a kinetic shear skew transition directly from [animation].
   static Widget buildSkew({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double skew = 0.25,
     double translateFactor = 1.0,
     double fadeStrength = 0.0,
@@ -667,7 +669,7 @@ sealed class EcTransition {
     );
     return _EcSkewTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       skew: skew,
       translateFactor: translateFactor,
       fadeStrength: fadeStrength,
@@ -679,7 +681,7 @@ sealed class EcTransition {
   /// Builds a parabolic arc flight transition directly from [animation].
   static Widget buildArc({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double arcOffset = 48.0,
     double translateFactor = 1.0,
     double angle = 0.0,
@@ -693,7 +695,7 @@ sealed class EcTransition {
     );
     return _EcArcTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       arcOffset: arcOffset,
       translateFactor: translateFactor,
       angle: angle,
@@ -707,7 +709,7 @@ sealed class EcTransition {
   /// [animation].
   static Widget buildShatter({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     EcShatterShape shape = EcShatterShape.square,
     double tileSize = 40.0,
     double scatter = 120.0,
@@ -740,7 +742,7 @@ sealed class EcTransition {
     assert(devicePixelRatio > 0.0, 'devicePixelRatio must be > 0.0.');
     return _EcShatterTransition._buildWidget(
       animation: animation,
-      direction: direction,
+      resolvedOrigin: _resolveOriginWithoutContext(origin),
       shape: shape,
       tileSize: tileSize,
       scatter: scatter,
@@ -764,71 +766,115 @@ sealed class EcTransition {
 // Shared pure math helpers
 // -----------------------------------------------------------------------------
 
-Alignment _edgeAlignment(AxisDirection direction) => switch (direction) {
-  .left => Alignment.centerLeft,
-  .right => Alignment.centerRight,
-  .up => Alignment.topCenter,
-  .down => Alignment.bottomCenter,
-};
+Alignment _resolveOrigin(AlignmentGeometry origin, BuildContext context) =>
+    origin is Alignment
+    ? origin
+    : origin.resolve(Directionality.maybeOf(context) ?? .ltr);
 
-Alignment _oppositeEdgeAlignment(AxisDirection direction) =>
-    switch (direction) {
-      .left => Alignment.centerRight,
-      .right => Alignment.centerLeft,
-      .up => Alignment.bottomCenter,
-      .down => Alignment.topCenter,
-    };
+Alignment _resolveOriginWithoutContext(AlignmentGeometry origin) =>
+    origin is Alignment ? origin : origin.resolve(.ltr);
 
-Alignment _rotateCornerAlignment(AxisDirection direction) =>
-    switch (direction) {
-      .left => Alignment.bottomLeft,
-      .right => Alignment.bottomRight,
-      .up => Alignment.topLeft,
-      .down => Alignment.bottomLeft,
-    };
-
-Alignment _resolveAlignment(
-  AlignmentGeometry? alignment,
+Alignment _resolveAnchor(
+  AlignmentGeometry? anchor,
   Alignment fallback,
   BuildContext context,
 ) {
-  if (alignment == null) return fallback;
-  if (alignment is Alignment) return alignment;
-  return alignment.resolve(Directionality.maybeOf(context) ?? .ltr);
+  if (anchor == null) return fallback;
+  if (anchor is Alignment) return anchor;
+  return anchor.resolve(Directionality.maybeOf(context) ?? .ltr);
 }
 
-Alignment _resolveAlignmentWithoutContext(
-  AlignmentGeometry? alignment,
+Alignment _resolveAnchorWithoutContext(
+  AlignmentGeometry? anchor,
   Alignment fallback,
 ) {
-  if (alignment == null) return fallback;
-  if (alignment is Alignment) return alignment;
-  return alignment.resolve(.ltr);
+  if (anchor == null) return fallback;
+  if (anchor is Alignment) return anchor;
+  return anchor.resolve(.ltr);
+}
+
+bool _hasOriginMotion(Alignment origin) =>
+    origin.x.abs() >= 1e-6 || origin.y.abs() >= 1e-6;
+
+double _originSign(Alignment origin) {
+  if (origin.x.abs() >= origin.y.abs()) {
+    return origin.x.abs() < 1e-6 ? 1.0 : (origin.x < 0.0 ? -1.0 : 1.0);
+  }
+  return origin.y < 0.0 ? -1.0 : 1.0;
+}
+
+Alignment _rotateDefaultAnchor(Alignment origin) {
+  final hasX = origin.x.abs() >= 1e-6;
+  final hasY = origin.y.abs() >= 1e-6;
+  if (!hasX && !hasY) return Alignment.center;
+  if (hasX && !hasY) return Alignment(origin.x, 1.0);
+  if (!hasX && hasY) return Alignment(-1.0, origin.y);
+  return origin;
 }
 
 Offset _computeTranslationOffset(
   Size size,
-  AxisDirection direction,
+  Alignment origin,
   double remaining,
   double translateFactor,
   double? distance,
 ) {
   if (translateFactor == 0.0 || remaining == 0.0) return .zero;
-  final double delta = distance != null
-      ? remaining * distance * translateFactor
-      : remaining *
-            translateFactor *
-            switch (direction) {
-              .left || .right => size.width,
-              .up || .down => size.height,
-            };
-  if (delta == 0.0) return .zero;
-  return switch (direction) {
-    .left => Offset(-delta, 0.0),
-    .right => Offset(delta, 0.0),
-    .up => Offset(0.0, -delta),
-    .down => Offset(0.0, delta),
-  };
+  final mag = math.sqrt(origin.x * origin.x + origin.y * origin.y);
+  if (mag < 1e-6) return .zero;
+  if (distance != null) {
+    final delta = remaining * distance * translateFactor;
+    if (delta == 0.0) return .zero;
+    return Offset((origin.x / mag) * delta, (origin.y / mag) * delta);
+  }
+  final factor = remaining * translateFactor;
+  return Offset(
+    origin.x * size.width * factor,
+    origin.y * size.height * factor,
+  );
+}
+
+void _applyPerspectiveRotation(
+  Matrix4 local,
+  Alignment origin,
+  Axis? rotationAxis,
+  double radians,
+) {
+  switch (rotationAxis) {
+    case .horizontal:
+      local.rotateX(origin.y < 0.0 ? radians : -radians);
+    case .vertical:
+      local.rotateY(origin.x < 0.0 ? -radians : radians);
+    case null:
+      final hasX = origin.x.abs() >= 1e-6;
+      final hasY = origin.y.abs() >= 1e-6;
+      final mag = math.sqrt(origin.x * origin.x + origin.y * origin.y);
+      if (mag < 1e-6) {
+        local.rotateY(radians);
+      } else if (hasX && !hasY) {
+        local.rotateY(origin.x < 0.0 ? -radians : radians);
+      } else if (!hasX && hasY) {
+        local.rotateX(origin.y < 0.0 ? radians : -radians);
+      } else {
+        // Rodrigues rotation around the perpendicular in-plane axis (-oy, ox, 0) / mag.
+        final ux = -origin.y / mag;
+        final uy = origin.x / mag;
+        final c = math.cos(radians);
+        final s = math.sin(radians);
+        final k = 1.0 - c;
+        final rot = Matrix4.identity()
+          ..setEntry(0, 0, c + ux * ux * k)
+          ..setEntry(0, 1, ux * uy * k)
+          ..setEntry(0, 2, uy * s)
+          ..setEntry(1, 0, ux * uy * k)
+          ..setEntry(1, 1, c + uy * uy * k)
+          ..setEntry(1, 2, -ux * s)
+          ..setEntry(2, 0, -uy * s)
+          ..setEntry(2, 1, ux * s)
+          ..setEntry(2, 2, c);
+        local.multiply(rot);
+      }
+  }
 }
 
 double _computeFadeOpacity(double fadeStrength, double remaining) {
@@ -836,18 +882,18 @@ double _computeFadeOpacity(double fadeStrength, double remaining) {
   return (1.0 - fadeStrength * remaining).clamp(0.0, 1.0);
 }
 
-Matrix4 _applyAlignmentAndOffset(
+Matrix4 _applyAnchorAndOffset(
   Matrix4 localMatrix,
-  Alignment alignment,
+  Alignment anchor,
   Size size, {
   Offset offset = Offset.zero,
 }) {
-  final origin = alignment.alongSize(size);
+  final pivot = anchor.alongSize(size);
   return Matrix4.translationValues(
-      origin.dx + offset.dx,
-      origin.dy + offset.dy,
+      pivot.dx + offset.dx,
+      pivot.dy + offset.dy,
       0.0,
     )
     ..multiply(localMatrix)
-    ..translateByDouble(-origin.dx, -origin.dy, 0.0, 1.0);
+    ..translateByDouble(-pivot.dx, -pivot.dy, 0.0, 1.0);
 }

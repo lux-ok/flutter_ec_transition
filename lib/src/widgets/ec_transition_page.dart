@@ -34,8 +34,8 @@ class EcTransitionPage<T> extends Page<T> {
     required this.child,
     this.transition = const EcTransition.slide(),
     this.secondaryTransition = const EcTransition.none(),
-    this.direction = .right,
-    this.oppositeSecondaryDirection = true,
+    this.origin = Alignment.centerRight,
+    this.oppositeSecondaryOrigin = true,
     this.distance,
     this.curve = Curves.easeOutCubic,
     this.reverseCurve,
@@ -60,11 +60,11 @@ class EcTransitionPage<T> extends Page<T> {
   /// Secondary transition applied when another route is pushed on top.
   final EcTransition secondaryTransition;
 
-  /// Directional axis for [transition]. Defaults to [AxisDirection.right].
-  final AxisDirection direction;
+  /// 2D origin for [transition]. Defaults to [Alignment.centerRight].
+  final AlignmentGeometry origin;
 
-  /// When `true`, [secondaryTransition] uses `flipAxisDirection(direction)`.
-  final bool oppositeSecondaryDirection;
+  /// When `true`, [secondaryTransition] uses `-origin`.
+  final bool oppositeSecondaryOrigin;
 
   /// Optional fixed pixel distance passed to [transition] and
   /// [secondaryTransition].
@@ -112,8 +112,8 @@ class EcTransitionPage<T> extends Page<T> {
     builder: (_) => child,
     transition: transition,
     secondaryTransition: secondaryTransition,
-    direction: direction,
-    oppositeSecondaryDirection: oppositeSecondaryDirection,
+    origin: origin,
+    oppositeSecondaryOrigin: oppositeSecondaryOrigin,
     distance: distance,
     curve: curve,
     reverseCurve: reverseCurve,

@@ -16,8 +16,8 @@ class EcTransitionPageRoute<T> extends PageRoute<T> {
     required this.builder,
     this.transition = const EcTransition.slide(),
     this.secondaryTransition = const EcTransition.none(),
-    this.direction = .right,
-    this.oppositeSecondaryDirection = true,
+    this.origin = Alignment.centerRight,
+    this.oppositeSecondaryOrigin = true,
     this.distance,
     this.curve = Curves.easeOutCubic,
     this.reverseCurve,
@@ -44,12 +44,11 @@ class EcTransitionPageRoute<T> extends PageRoute<T> {
   /// over it. Defaults to [EcTransition.none].
   final EcTransition secondaryTransition;
 
-  /// Direction for [transition]. Defaults to [AxisDirection.right].
-  final AxisDirection direction;
+  /// 2D origin for [transition]. Defaults to [Alignment.centerRight].
+  final AlignmentGeometry origin;
 
-  /// When `true`, [secondaryTransition] uses `flipAxisDirection(direction)`.
-  /// Defaults to `true`.
-  final bool oppositeSecondaryDirection;
+  /// When `true`, [secondaryTransition] uses `-origin`. Defaults to `true`.
+  final bool oppositeSecondaryOrigin;
 
   /// Optional fixed pixel distance passed to [transition] and
   /// [secondaryTransition].
@@ -139,7 +138,7 @@ class EcTransitionPageRoute<T> extends PageRoute<T> {
     var result = transition.build(
       context: context,
       animation: _ensurePrimary(animation),
-      direction: direction,
+      origin: origin,
       distance: distance,
       child: child,
     );
@@ -148,9 +147,7 @@ class EcTransitionPageRoute<T> extends PageRoute<T> {
       result = secondaryTransition.build(
         context: context,
         animation: _ensureSecondary(secondaryAnimation),
-        direction: oppositeSecondaryDirection
-            ? flipAxisDirection(direction)
-            : direction,
+        origin: oppositeSecondaryOrigin ? -origin : origin,
         distance: distance,
         child: result,
       );

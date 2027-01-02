@@ -41,7 +41,7 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
   - `distance == null`: fractional translation relative to the child's own width/height.
   - `distance != null`: fixed pixel translation `remaining * distance * translateFactor`.
   - Effects with optional translation (`float`, `stretch`, `blur`) accept `double? translateFactor` defaulting to `1.0` when `distance != null` and `0.0` when `distance == null`.
-- **Shell component discipline**: High-level wrappers (`EcAnimatedTransition`, `EcTransitionCrossFade`, `EcTransitionSwitcher`, `EcTransitionPageRoute`, `EcTransitionPage`) must wire `CurvedAnimation` / `ReverseAnimation` directly into `EcTransition.build(...)` with zero per-frame `setState`, isolate pointer events on inactive children, and dispose every created `AnimationController` / `CurvedAnimation` in `dispose()`.
+- **Shell component discipline**: High-level wrappers (`EcTransitionAnimated`, `EcTransitionCrossFade`, `EcTransitionSwitcher`, `EcTransitionPageRoute`, `EcTransitionPage`) must wire `CurvedAnimation` / `ReverseAnimation` directly into `EcTransition.build(...)` with zero per-frame `setState`, isolate pointer events on inactive children, and dispose every created `AnimationController` / `CurvedAnimation` in `dispose()`.
 
 ## 5. Dependency Boundaries, Demo, Docs & Testing
 
@@ -52,6 +52,6 @@ Every new or refactored `EcTransition` effect or shell component must comply wit
   1. Zero per-frame child rebuilds (`buildCount == 1` across `0.0 → 1.0 → 0.0`).
   2. Child `State` preservation without a `GlobalKey`.
   3. Zero resting compositing (`alwaysNeedsCompositing == false`) and identity transform at `value == 1.0`.
-  4. All 4 `AxisDirection`s and overshoot values (`-0.15`, `1.15`).
+  4. All 9 `Alignment` origins (4 edges, center, 4 corners), RTL `AlignmentDirectional`, and overshoot values (`-0.15`, `1.15`).
   5. Effect-specific geometry and clip hit-testing.
   6. Value equality (`==` / `hashCode`) and parameter assertion checks.

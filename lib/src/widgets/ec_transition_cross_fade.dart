@@ -30,13 +30,13 @@ class const EcTransitionCrossFade({
   /// Transition applied to [secondChild]. Defaults to [firstTransition].
   final EcTransition? secondTransition,
 
-  /// Directional axis for [firstChild]. Defaults to [AxisDirection.left].
-  final AxisDirection direction = .left,
+  /// 2D origin for [firstChild]. Defaults to [Alignment.centerLeft].
+  final AlignmentGeometry origin = Alignment.centerLeft,
 
-  /// When `true`, [secondChild] uses `flipAxisDirection(direction)` so paired
-  /// transitions (like 3D flip or cube cards) rotate/slide seamlessly in the
-  /// same visual direction. Defaults to `true`.
-  final bool oppositeDirection = true,
+  /// When `true`, [secondChild] uses `-origin` so paired transitions (like 3D
+  /// flip or cube cards) rotate/slide seamlessly in the same visual direction.
+  /// Defaults to `true`.
+  final bool oppositeOrigin = true,
 
   /// Optional fixed pixel distance passed to both transitions.
   final double? distance,
@@ -156,7 +156,7 @@ final class _EcTransitionCrossFadeState extends State<EcTransitionCrossFade>
     required bool interactive,
     required Animation<double> animation,
     required EcTransition transition,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     required Widget child,
   }) {
     if (!active && !widget.maintainState) {
@@ -166,7 +166,7 @@ final class _EcTransitionCrossFadeState extends State<EcTransitionCrossFade>
     final animated = transition.build(
       context: context,
       animation: animation,
-      direction: direction,
+      origin: origin,
       distance: widget.distance,
       child: IgnorePointer(ignoring: !interactive, child: child),
     );
@@ -185,9 +185,7 @@ final class _EcTransitionCrossFadeState extends State<EcTransitionCrossFade>
   @override
   Widget build(BuildContext context) {
     final secondTransition = widget.secondTransition ?? widget.firstTransition;
-    final secondDirection = widget.oppositeDirection
-        ? flipAxisDirection(widget.direction)
-        : widget.direction;
+    final secondOrigin = widget.oppositeOrigin ? -widget.origin : widget.origin;
 
     return Stack(
       alignment: widget.alignment,
@@ -201,7 +199,7 @@ final class _EcTransitionCrossFadeState extends State<EcTransitionCrossFade>
           interactive: !widget.showSecond,
           animation: _firstAnimation,
           transition: widget.firstTransition,
-          direction: widget.direction,
+          origin: widget.origin,
           child: widget.firstChild,
         ),
         _buildSlot(
@@ -211,7 +209,7 @@ final class _EcTransitionCrossFadeState extends State<EcTransitionCrossFade>
           interactive: widget.showSecond,
           animation: _secondAnimation,
           transition: secondTransition,
-          direction: secondDirection,
+          origin: secondOrigin,
           child: widget.secondChild,
         ),
       ],

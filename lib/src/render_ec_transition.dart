@@ -597,22 +597,22 @@ final class _RenderEcClipRectTransition extends _RenderEcTransitionBox {
 final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
   const _EcClipRRectTransitionWidget({
     required this.animation,
-    required this.direction,
+    required this.origin,
     required this.startRadius,
     required this.endRadius,
     required this.crossAxisScale,
-    required this.alignment,
+    required this.anchor,
     required this.fadeStrength,
     required this.clipOverflow,
     super.child,
   });
 
   final Animation<double> animation;
-  final AxisDirection direction;
+  final Alignment origin;
   final double startRadius;
   final double endRadius;
   final double crossAxisScale;
-  final Alignment alignment;
+  final Alignment anchor;
   final double fadeStrength;
   final double clipOverflow;
 
@@ -620,11 +620,11 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
   _RenderEcClipRRectTransition createRenderObject(BuildContext context) =>
       _RenderEcClipRRectTransition(
         animation: animation,
-        direction: direction,
+        origin: origin,
         startRadius: startRadius,
         endRadius: endRadius,
         crossAxisScale: crossAxisScale,
-        alignment: alignment,
+        anchor: anchor,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
       );
@@ -637,11 +637,11 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
     renderObject
       ..animation = animation
       ..updateConfig(
-        direction: direction,
+        origin: origin,
         startRadius: startRadius,
         endRadius: endRadius,
         crossAxisScale: crossAxisScale,
-        alignment: alignment,
+        anchor: anchor,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
       );
@@ -651,20 +651,20 @@ final class _EcClipRRectTransitionWidget extends SingleChildRenderObjectWidget {
 final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
   _RenderEcClipRRectTransition({
     required super.animation,
-    required this._direction,
+    required this._origin,
     required this._startRadius,
     required this._endRadius,
     required this._crossAxisScale,
-    required this._alignment,
+    required this._anchor,
     required this._fadeStrength,
     required this._clipOverflow,
   });
 
-  AxisDirection _direction;
+  Alignment _origin;
   double _startRadius;
   double _endRadius;
   double _crossAxisScale;
-  Alignment _alignment;
+  Alignment _anchor;
   double _fadeStrength;
   double _clipOverflow;
 
@@ -672,19 +672,19 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
 
   void updateConfig({
-    required AxisDirection direction,
+    required Alignment origin,
     required double startRadius,
     required double endRadius,
     required double crossAxisScale,
-    required Alignment alignment,
+    required Alignment anchor,
     required double fadeStrength,
     required double clipOverflow,
   }) {
-    _direction = direction;
+    _origin = origin;
     _startRadius = startRadius;
     _endRadius = endRadius;
     _crossAxisScale = crossAxisScale;
-    _alignment = alignment;
+    _anchor = anchor;
     _fadeStrength = fadeStrength;
     _clipOverflow = clipOverflow;
     markConfigChanged();
@@ -717,18 +717,25 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
       s.width + _clipOverflow,
       s.height + _clipOverflow,
     );
+    final hasX = _origin.x.abs() >= 1e-6;
+    final hasY = _origin.y.abs() >= 1e-6;
     final crossFactor = _crossAxisScale + (1.0 - _crossAxisScale) * t;
-    final double w;
-    final double h;
-    if (_direction == .left || _direction == .right) {
-      w = bounds.width * t;
-      h = bounds.height * crossFactor;
+    final double wFactor;
+    final double hFactor;
+    if (hasX && !hasY) {
+      wFactor = t;
+      hFactor = crossFactor;
+    } else if (!hasX && hasY) {
+      wFactor = crossFactor;
+      hFactor = t;
     } else {
-      w = bounds.width * crossFactor;
-      h = bounds.height * t;
+      wFactor = t;
+      hFactor = t;
     }
-    final ax = (_alignment.x + 1.0) * 0.5;
-    final ay = (_alignment.y + 1.0) * 0.5;
+    final w = bounds.width * wFactor;
+    final h = bounds.height * hFactor;
+    final ax = ((_anchor.x + 1.0) * 0.5).clamp(0.0, 1.0);
+    final ay = ((_anchor.y + 1.0) * 0.5).clamp(0.0, 1.0);
     final originX = bounds.left + ax * bounds.width;
     final originY = bounds.top + ay * bounds.height;
     final rect = Rect.fromLTWH(originX - ax * w, originY - ay * h, w, h);
@@ -808,7 +815,7 @@ final class _RenderEcClipRRectTransition extends _RenderEcTransitionBox {
 final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
   const _EcClipPathTransitionWidget({
     required this.animation,
-    required this.alignment,
+    required this.anchor,
     required this.minRadius,
     required this.fadeStrength,
     required this.clipOverflow,
@@ -816,7 +823,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
   });
 
   final Animation<double> animation;
-  final Alignment alignment;
+  final Alignment anchor;
   final double minRadius;
   final double fadeStrength;
   final double clipOverflow;
@@ -825,7 +832,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
   _RenderEcClipPathTransition createRenderObject(BuildContext context) =>
       _RenderEcClipPathTransition(
         animation: animation,
-        alignment: alignment,
+        anchor: anchor,
         minRadius: minRadius,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
@@ -839,7 +846,7 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
     renderObject
       ..animation = animation
       ..updateConfig(
-        alignment: alignment,
+        anchor: anchor,
         minRadius: minRadius,
         fadeStrength: fadeStrength,
         clipOverflow: clipOverflow,
@@ -850,13 +857,13 @@ final class _EcClipPathTransitionWidget extends SingleChildRenderObjectWidget {
 final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
   _RenderEcClipPathTransition({
     required super.animation,
-    required this._alignment,
+    required this._anchor,
     required this._minRadius,
     required this._fadeStrength,
     required this._clipOverflow,
   });
 
-  Alignment _alignment;
+  Alignment _anchor;
   double _minRadius;
   double _fadeStrength;
   double _clipOverflow;
@@ -867,17 +874,17 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
   Path? _cachedPath;
   Size? _pathSize;
   double? _pathT;
-  Alignment? _pathAlignment;
+  Alignment? _pathAnchor;
   double? _pathMinRadius;
   double? _pathClipOverflow;
 
   void updateConfig({
-    required Alignment alignment,
+    required Alignment anchor,
     required double minRadius,
     required double fadeStrength,
     required double clipOverflow,
   }) {
-    _alignment = alignment;
+    _anchor = anchor;
     _minRadius = minRadius;
     _fadeStrength = fadeStrength;
     _clipOverflow = clipOverflow;
@@ -889,7 +896,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     _cachedPath = null;
     _pathSize = null;
     _pathT = null;
-    _pathAlignment = null;
+    _pathAnchor = null;
     _pathMinRadius = null;
     _pathClipOverflow = null;
   }
@@ -915,14 +922,14 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
   }
 
   (Offset center, double radius) _computeCircle(Size s, double t) {
-    final center = _alignment.alongSize(s);
+    final center = _anchor.alongSize(s);
     final dx = math.max(
-      center.dx + _clipOverflow,
-      s.width + _clipOverflow - center.dx,
+      (center.dx + _clipOverflow).abs(),
+      (s.width + _clipOverflow - center.dx).abs(),
     );
     final dy = math.max(
-      center.dy + _clipOverflow,
-      s.height + _clipOverflow - center.dy,
+      (center.dy + _clipOverflow).abs(),
+      (s.height + _clipOverflow - center.dy).abs(),
     );
     final maxRadius = math.sqrt(dx * dx + dy * dy);
     final radius = _minRadius + (maxRadius - _minRadius) * t;
@@ -933,7 +940,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     if (_cachedPath != null &&
         _pathSize == s &&
         _pathT == t &&
-        _pathAlignment == _alignment &&
+        _pathAnchor == _anchor &&
         _pathMinRadius == _minRadius &&
         _pathClipOverflow == _clipOverflow) {
       return _cachedPath!;
@@ -943,7 +950,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
     _cachedPath = path;
     _pathSize = s;
     _pathT = t;
-    _pathAlignment = _alignment;
+    _pathAnchor = _anchor;
     _pathMinRadius = _minRadius;
     _pathClipOverflow = _clipOverflow;
     return path;
@@ -1032,7 +1039,7 @@ final class _RenderEcClipPathTransition extends _RenderEcTransitionBox {
 final class _EcBlurTransitionWidget extends SingleChildRenderObjectWidget {
   const _EcBlurTransitionWidget({
     required this.animation,
-    required this.direction,
+    required this.origin,
     required this.sigma,
     required this.scale,
     required this.translateFactor,
@@ -1043,7 +1050,7 @@ final class _EcBlurTransitionWidget extends SingleChildRenderObjectWidget {
   });
 
   final Animation<double> animation;
-  final AxisDirection direction;
+  final Alignment origin;
   final double sigma;
   final double scale;
   final double translateFactor;
@@ -1055,7 +1062,7 @@ final class _EcBlurTransitionWidget extends SingleChildRenderObjectWidget {
   _RenderEcBlurTransition createRenderObject(BuildContext context) =>
       _RenderEcBlurTransition(
         animation: animation,
-        direction: direction,
+        origin: origin,
         sigma: sigma,
         scale: scale,
         translateFactor: translateFactor,
@@ -1072,7 +1079,7 @@ final class _EcBlurTransitionWidget extends SingleChildRenderObjectWidget {
     renderObject
       ..animation = animation
       ..updateConfig(
-        direction: direction,
+        origin: origin,
         sigma: sigma,
         scale: scale,
         translateFactor: translateFactor,
@@ -1086,7 +1093,7 @@ final class _EcBlurTransitionWidget extends SingleChildRenderObjectWidget {
 final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
   _RenderEcBlurTransition({
     required super.animation,
-    required this._direction,
+    required this._origin,
     required this._sigma,
     required this._scale,
     required this._translateFactor,
@@ -1095,7 +1102,7 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
     required this._tileMode,
   });
 
-  AxisDirection _direction;
+  Alignment _origin;
   double _sigma;
   double _scale;
   double _translateFactor;
@@ -1110,7 +1117,7 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
   final LayerHandle<OpacityLayer> _opacityLayer = LayerHandle<OpacityLayer>();
 
   void updateConfig({
-    required AxisDirection direction,
+    required Alignment origin,
     required double sigma,
     required double scale,
     required double translateFactor,
@@ -1118,7 +1125,7 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
     required double fadeStrength,
     required ui.TileMode tileMode,
   }) {
-    _direction = direction;
+    _origin = origin;
     _sigma = sigma;
     _scale = scale;
     _translateFactor = translateFactor;
@@ -1136,7 +1143,7 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
 
   Offset _computeOffset(Size s) => _computeTranslationOffset(
     s,
-    _direction,
+    _origin,
     remaining,
     _translateFactor,
     _distance,
@@ -1147,7 +1154,7 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
     if (currentScale == 1.0) return null;
     final local = Matrix4.identity()
       ..scaleByDouble(currentScale, currentScale, 1.0, 1.0);
-    return _applyAlignmentAndOffset(
+    return _applyAnchorAndOffset(
       local,
       Alignment.center,
       s,
@@ -1161,7 +1168,10 @@ final class _RenderEcBlurTransition extends _RenderEcTransitionBox {
     final alpha = ui.Color.getAlphaFromOpacity(_currentOpacity);
     if (alpha == 0) return false;
     if (_currentSigma > 0.001) return true;
-    if (_scale != 1.0 || _translateFactor != 0.0) return true;
+    if (_scale != 1.0 ||
+        (_translateFactor != 0.0 && _hasOriginMotion(_origin))) {
+      return true;
+    }
     return alpha < 255;
   }
 
@@ -1365,7 +1375,7 @@ final class _ShatterMesh {
     required this.clipOverflow,
     required this.tileSize,
     required this.shape,
-    required this.direction,
+    required this.origin,
     required this.seed,
     required this.minScale,
     required this.maxScale,
@@ -1383,7 +1393,7 @@ final class _ShatterMesh {
   final double clipOverflow;
   final double tileSize;
   final EcShatterShape shape;
-  final AxisDirection direction;
+  final Alignment origin;
   final int seed;
   final double minScale;
   final double maxScale;
@@ -1402,7 +1412,7 @@ final class _ShatterMesh {
     required double clipOverflow,
     required double tileSize,
     required EcShatterShape shape,
-    required AxisDirection direction,
+    required Alignment origin,
     required int seed,
     required double minScale,
     required double maxScale,
@@ -1414,7 +1424,7 @@ final class _ShatterMesh {
       this.clipOverflow == clipOverflow &&
       this.tileSize == tileSize &&
       this.shape == shape &&
-      this.direction == direction &&
+      this.origin == origin &&
       this.seed == seed &&
       this.minScale == minScale &&
       this.maxScale == maxScale &&
@@ -1427,7 +1437,7 @@ final class _ShatterMesh {
     required double clipOverflow,
     required double tileSize,
     required EcShatterShape shape,
-    required AxisDirection direction,
+    required Alignment origin,
     required int seed,
     required double minScale,
     required double maxScale,
@@ -1485,6 +1495,7 @@ final class _ShatterMesh {
     final invH = bounds.height > 0.0 ? imageHeight / bounds.height : 0.0;
     final maxRotRad = rotation * math.pi / 180.0;
     final scaleRange = math.max(0.001, maxScale - minScale);
+    final originMag = math.sqrt(origin.x * origin.x + origin.y * origin.y);
 
     _ShatterPiece makePiece({
       required int vertexStart,
@@ -1521,12 +1532,6 @@ final class _ShatterMesh {
         0.0,
         1.0,
       );
-      final directionalFactor = switch (direction) {
-        .left => nx,
-        .right => 1.0 - nx,
-        .up => ny,
-        .down => 1.0 - ny,
-      };
 
       final hBase = sub * 11;
       final randDelay = _shatterHash(row, col, hBase + 3, seed);
@@ -1535,16 +1540,6 @@ final class _ShatterMesh {
       final randAngle = _shatterHash(row, col, hBase + 6, seed);
       final randRot = _shatterHash(row, col, hBase + 7, seed);
       final randFade = _shatterHash(row, col, hBase + 8, seed);
-
-      final delayFactor = (0.65 * directionalFactor + 0.35 * randDelay).clamp(
-        0.0,
-        1.0,
-      );
-      final targetScale = minScale + (maxScale - minScale) * randScale;
-      final speed =
-          0.65 +
-          0.70 * randSpeed +
-          0.20 * ((targetScale - minScale) / scaleRange);
 
       var rx = cx - boundsCx;
       var ry = cy - boundsCy;
@@ -1557,6 +1552,28 @@ final class _ShatterMesh {
         rx = math.cos(fallbackAngle);
         ry = math.sin(fallbackAngle);
       }
+
+      final double directionalFactor;
+      if (originMag < 1e-6) {
+        directionalFactor = (dist / maxRadial).clamp(0.0, 1.0);
+      } else {
+        final ux = origin.x / originMag;
+        final uy = origin.y / originMag;
+        final dot = (nx - 0.5) * ux + (ny - 0.5) * uy;
+        final maxProj = 0.5 * (ux.abs() + uy.abs());
+        directionalFactor = (0.5 - dot / (2.0 * maxProj)).clamp(0.0, 1.0);
+      }
+
+      final delayFactor = (0.65 * directionalFactor + 0.35 * randDelay).clamp(
+        0.0,
+        1.0,
+      );
+      final targetScale = minScale + (maxScale - minScale) * randScale;
+      final speed =
+          0.65 +
+          0.70 * randSpeed +
+          0.20 * ((targetScale - minScale) / scaleRange);
+
       final jitter = (randAngle * 2.0 - 1.0) * 0.6;
       final cosJ = math.cos(jitter);
       final sinJ = math.sin(jitter);
@@ -1648,7 +1665,7 @@ final class _ShatterMesh {
       clipOverflow: clipOverflow,
       tileSize: tileSize,
       shape: shape,
-      direction: direction,
+      origin: origin,
       seed: seed,
       minScale: minScale,
       maxScale: maxScale,
@@ -1667,7 +1684,7 @@ final class _ShatterMesh {
 final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
   const _EcShatterTransitionWidget({
     required this.animation,
-    required this.direction,
+    required this.origin,
     required this.shape,
     required this.tileSize,
     required this.scatter,
@@ -1686,7 +1703,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
   });
 
   final Animation<double> animation;
-  final AxisDirection direction;
+  final Alignment origin;
   final EcShatterShape shape;
   final double tileSize;
   final double scatter;
@@ -1706,7 +1723,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
   _RenderEcShatterTransition createRenderObject(BuildContext context) =>
       _RenderEcShatterTransition(
         animation: animation,
-        direction: direction,
+        origin: origin,
         shape: shape,
         tileSize: tileSize,
         scatter: scatter,
@@ -1731,7 +1748,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
     renderObject
       ..animation = animation
       ..updateConfig(
-        direction: direction,
+        origin: origin,
         shape: shape,
         tileSize: tileSize,
         scatter: scatter,
@@ -1753,7 +1770,7 @@ final class _EcShatterTransitionWidget extends SingleChildRenderObjectWidget {
 final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
   _RenderEcShatterTransition({
     required super.animation,
-    required this._direction,
+    required this._origin,
     required this._shape,
     required this._tileSize,
     required this._scatter,
@@ -1770,7 +1787,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
     required this._devicePixelRatio,
   });
 
-  AxisDirection _direction;
+  Alignment _origin;
   EcShatterShape _shape;
   double _tileSize;
   double _scatter;
@@ -1799,7 +1816,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
   _ShatterMesh? _mesh;
 
   void updateConfig({
-    required AxisDirection direction,
+    required Alignment origin,
     required EcShatterShape shape,
     required double tileSize,
     required double scatter,
@@ -1817,7 +1834,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
   }) {
     final snapshotInvalid =
         _clipOverflow != clipOverflow || _devicePixelRatio != devicePixelRatio;
-    _direction = direction;
+    _origin = origin;
     _shape = shape;
     _tileSize = tileSize;
     _scatter = scatter;
@@ -1978,7 +1995,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
           clipOverflow: _clipOverflow,
           tileSize: _tileSize,
           shape: _shape,
-          direction: _direction,
+          origin: _origin,
           seed: _seed,
           minScale: _minScale,
           maxScale: _maxScale,
@@ -1991,7 +2008,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
         clipOverflow: _clipOverflow,
         tileSize: _tileSize,
         shape: _shape,
-        direction: _direction,
+        origin: _origin,
         seed: _seed,
         minScale: _minScale,
         maxScale: _maxScale,
@@ -2050,7 +2067,7 @@ final class _RenderEcShatterTransition extends _RenderEcTransitionBox {
       final sinA = math.sin(pieceAngle) * pieceScale;
       final baseDir = _computeTranslationOffset(
         size,
-        _direction,
+        _origin,
         localR,
         _translateFactor,
         _distance,

@@ -25,12 +25,12 @@ final class _EcBlurTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     sigma: sigma,
     scale: scale,
     translateFactor: translateFactor,
@@ -42,7 +42,7 @@ final class _EcBlurTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double sigma,
     required double scale,
     double? translateFactor,
@@ -55,7 +55,7 @@ final class _EcBlurTransition extends EcTransition {
         translateFactor ?? (distance != null ? 1.0 : 0.0);
     return _EcBlurTransitionWidget(
       animation: animation,
-      direction: direction,
+      origin: resolvedOrigin,
       sigma: sigma,
       scale: scale,
       translateFactor: effectiveTranslateFactor,
@@ -105,12 +105,12 @@ final class _EcSkewTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     skew: skew,
     translateFactor: translateFactor,
     fadeStrength: fadeStrength,
@@ -120,18 +120,21 @@ final class _EcSkewTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double skew,
     required double translateFactor,
     required double fadeStrength,
     double? distance,
     required Widget child,
   }) {
-    final isHorizontal = direction == .left || direction == .right;
-    final sign = switch (direction) {
-      .left || .up => -1.0,
-      .right || .down => 1.0,
-    };
+    final mag = math.sqrt(
+      resolvedOrigin.x * resolvedOrigin.x + resolvedOrigin.y * resolvedOrigin.y,
+    );
+    final hasMotion = mag >= 1e-6;
+    final ux = hasMotion ? resolvedOrigin.x / mag : 1.0;
+    final uy = hasMotion ? resolvedOrigin.y / mag : 0.0;
+    final hasX = ux.abs() >= 1e-6;
+    final hasY = uy.abs() >= 1e-6;
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
@@ -140,28 +143,34 @@ final class _EcSkewTransition extends EcTransition {
           _computeFadeOpacity(fadeStrength, remaining),
         );
         if (alpha == 0) return false;
-        return skew != 0.0 || translateFactor != 0.0 || alpha < 255;
+        return skew != 0.0 ||
+            (translateFactor != 0.0 && hasMotion) ||
+            alpha < 255;
       },
       evaluator: (size, value) {
         final remaining = 1.0 - value;
         final clamped = remaining.clamp(0.0, 1.0);
-        final shear = math.sin(clamped * math.pi) * skew * sign;
+        final baseShear = math.sin(clamped * math.pi) * skew;
+        final shearX = baseShear * ux;
+        final shearY = baseShear * uy;
         final offset = _computeTranslationOffset(
           size,
-          direction,
+          resolvedOrigin,
           remaining,
           translateFactor,
           distance,
         );
         final opacity = _computeFadeOpacity(fadeStrength, remaining);
-        if (shear == 0.0) {
+        if (shearX == 0.0 && shearY == 0.0) {
           return _MatrixFrame(offset: offset, opacity: opacity);
         }
-        final local = isHorizontal
-            ? Matrix4.skewX(shear)
-            : Matrix4.skewY(shear);
+        final local = hasX && !hasY
+            ? Matrix4.skewX(shearX)
+            : (!hasX && hasY
+                  ? Matrix4.skewY(shearY)
+                  : Matrix4.skew(shearX, shearY));
         return _MatrixFrame(
-          matrix: _applyAlignmentAndOffset(
+          matrix: _applyAnchorAndOffset(
             local,
             Alignment.center,
             size,
@@ -207,12 +216,12 @@ final class _EcArcTransition extends EcTransition {
   Widget build({
     required BuildContext context,
     required Animation<double> animation,
-    required AxisDirection direction,
+    required AlignmentGeometry origin,
     double? distance,
     required Widget child,
   }) => _buildWidget(
     animation: animation,
-    direction: direction,
+    resolvedOrigin: _resolveOrigin(origin, context),
     arcOffset: arcOffset,
     translateFactor: translateFactor,
     angle: angle,
@@ -223,7 +232,7 @@ final class _EcArcTransition extends EcTransition {
 
   static Widget _buildWidget({
     required Animation<double> animation,
-    required AxisDirection direction,
+    required Alignment resolvedOrigin,
     required double arcOffset,
     required double translateFactor,
     required double angle,
@@ -231,12 +240,34 @@ final class _EcArcTransition extends EcTransition {
     double? distance,
     required Widget child,
   }) {
-    final isHorizontal = direction == .left || direction == .right;
+    final ox = resolvedOrigin.x;
+    final oy = resolvedOrigin.y;
+    final mag = math.sqrt(ox * ox + oy * oy);
+    final hasMotion = mag >= 1e-6;
+    final hasX = ox.abs() >= 1e-6;
+    final hasY = oy.abs() >= 1e-6;
+    final double px;
+    final double py;
+    if (!hasMotion || (hasX && !hasY)) {
+      px = 0.0;
+      py = -1.0;
+    } else if (!hasX && hasY) {
+      px = 1.0;
+      py = 0.0;
+    } else {
+      final ux = ox / mag;
+      final uy = oy / mag;
+      // Pick the perpendicular normal with py < 0 so diagonal arcs always bow upward.
+      if (ox > 0.0) {
+        px = uy;
+        py = -ux;
+      } else {
+        px = -uy;
+        py = ux;
+      }
+    }
     final radPerUnit = angle * math.pi / 180.0;
-    final sign = switch (direction) {
-      .left || .up => -1.0,
-      .right || .down => 1.0,
-    };
+    final sign = _originSign(resolvedOrigin);
     return _EcMatrixTransitionWidget(
       animation: animation,
       compositingEvaluator: (value) {
@@ -247,7 +278,7 @@ final class _EcArcTransition extends EcTransition {
         if (alpha == 0) return false;
         return arcOffset != 0.0 ||
             angle != 0.0 ||
-            translateFactor != 0.0 ||
+            (translateFactor != 0.0 && hasMotion) ||
             alpha < 255;
       },
       evaluator: (size, value) {
@@ -256,14 +287,15 @@ final class _EcArcTransition extends EcTransition {
         final arcDelta = math.sin(clamped * math.pi) * arcOffset;
         final baseOffset = _computeTranslationOffset(
           size,
-          direction,
+          resolvedOrigin,
           remaining,
           translateFactor,
           distance,
         );
-        final totalOffset = isHorizontal
-            ? Offset(baseOffset.dx, baseOffset.dy - arcDelta)
-            : Offset(baseOffset.dx + arcDelta, baseOffset.dy);
+        final totalOffset = Offset(
+          baseOffset.dx + px * arcDelta,
+          baseOffset.dy + py * arcDelta,
+        );
         final opacity = _computeFadeOpacity(fadeStrength, remaining);
         final rotateZ = remaining * radPerUnit * sign;
         if (rotateZ == 0.0) {
@@ -271,7 +303,7 @@ final class _EcArcTransition extends EcTransition {
         }
         final local = Matrix4.identity()..rotateZ(rotateZ);
         return _MatrixFrame(
-          matrix: _applyAlignmentAndOffset(
+          matrix: _applyAnchorAndOffset(
             local,
             Alignment.center,
             size,

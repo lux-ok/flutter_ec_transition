@@ -3006,23 +3006,62 @@ void main() {
         await tester.pump();
         await tester.tap(find.byType(GestureDetector));
         expect(taps, 1);
+
+        // All 7 shapes animate cleanly across edge, corner, and center origins.
+        controller.value = 0.5;
+        for (final shape in EcTransitionShatter3dShape.values) {
+          for (final origin in const [
+            Alignment.centerLeft,
+            Alignment.topLeft,
+            Alignment.center,
+            Alignment.bottomCenter,
+          ]) {
+            await tester.pumpWidget(
+              wrap(
+                Builder(
+                  builder: (context) => EcTransition.shatter3d(shape: shape)
+                      .build(
+                        context: context,
+                        animation: controller,
+                        origin: origin,
+                        child: child,
+                      ),
+                ),
+              ),
+            );
+            await tester.pump();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'shape=$shape origin=$origin',
+            );
+          }
+        }
       },
     );
 
     test('equality, hashCode, and parameter assertions', () {
       const a = EcTransition.shatter3d(
+        shape: EcTransitionShatter3dShape.hexagon,
         tileSize: 36,
         depth: 180,
         color: Color(0xFF123456),
         seed: 7,
       );
       const b = EcTransition.shatter3d(
+        shape: EcTransitionShatter3dShape.hexagon,
         tileSize: 36,
         depth: 180,
         color: Color(0xFF123456),
         seed: 7,
       );
-      const c = EcTransition.shatter3d(tileSize: 48, seed: 7);
+      const c = EcTransition.shatter3d(
+        shape: EcTransitionShatter3dShape.diamond,
+        tileSize: 36,
+        depth: 180,
+        color: Color(0xFF123456),
+        seed: 7,
+      );
       expect(a, b);
       expect(a.hashCode, b.hashCode);
       expect(a, isNot(c));

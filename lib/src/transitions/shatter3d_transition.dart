@@ -4,6 +4,7 @@ part of '../ec_transition.dart';
 
 final class _EcShatter3dTransition extends EcTransition {
   const _EcShatter3dTransition({
+    this.shape = EcTransitionShatter3dShape.triangle,
     this.tileSize = 44.0,
     this.scatter = 110.0,
     this.depth = 220.0,
@@ -39,6 +40,7 @@ final class _EcShatter3dTransition extends EcTransition {
        ),
        assert(clipOverflow >= 0.0, 'clipOverflow must be >= 0.0.');
 
+  final EcTransitionShatter3dShape shape;
   final double tileSize;
   final double scatter;
   final double depth;
@@ -65,6 +67,7 @@ final class _EcShatter3dTransition extends EcTransition {
   }) => _buildWidget(
     animation: animation,
     resolvedOrigin: _resolveOrigin(origin, context),
+    shape: shape,
     tileSize: tileSize,
     scatter: scatter,
     depth: depth,
@@ -87,6 +90,7 @@ final class _EcShatter3dTransition extends EcTransition {
   static Widget _buildWidget({
     required Animation<double> animation,
     required Alignment resolvedOrigin,
+    required EcTransitionShatter3dShape shape,
     required double tileSize,
     required double scatter,
     required double depth,
@@ -107,6 +111,7 @@ final class _EcShatter3dTransition extends EcTransition {
   }) => _EcShatter3dTransitionWidget(
     animation: animation,
     origin: resolvedOrigin,
+    shape: shape,
     tileSize: tileSize,
     scatter: scatter,
     depth: depth,
@@ -130,6 +135,7 @@ final class _EcShatter3dTransition extends EcTransition {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is _EcShatter3dTransition &&
+          shape == other.shape &&
           tileSize == other.tileSize &&
           scatter == other.scatter &&
           depth == other.depth &&
@@ -149,6 +155,7 @@ final class _EcShatter3dTransition extends EcTransition {
   @override
   int get hashCode => Object.hash(
     runtimeType,
+    shape,
     tileSize,
     scatter,
     depth,
@@ -168,7 +175,7 @@ final class _EcShatter3dTransition extends EcTransition {
 }
 
 // =============================================================================
-// 3D wave-dissolving triangle mesh & renderer
+// 3D wave-dissolving convex polygon mesh & renderer
 // =============================================================================
 
 // Pre-normalized studio directional light: normalize(-0.35, -0.55, 0.75).
@@ -179,25 +186,83 @@ const double _s3dLightZ = 0.7548174760266436;
 // Adaptive frosted slate fallback when child rasterization is unavailable.
 const Color _s3dFallbackColor = Color(0xD894A3B8);
 
+List<(double, double)> _clipHalfPlane(
+  List<(double, double)> input,
+  bool Function(double x, double y) inside,
+  (double, double) Function(double ax, double ay, double bx, double by)
+  intersect,
+) {
+  if (input.isEmpty) return const [];
+  final out = <(double, double)>[];
+  var prev = input.last;
+  var prevIn = inside(prev.$1, prev.$2);
+  for (final curr in input) {
+    final currIn = inside(curr.$1, curr.$2);
+    if (currIn) {
+      if (!prevIn) out.add(intersect(prev.$1, prev.$2, curr.$1, curr.$2));
+      out.add(curr);
+    } else if (prevIn) {
+      out.add(intersect(prev.$1, prev.$2, curr.$1, curr.$2));
+    }
+    prev = curr;
+    prevIn = currIn;
+  }
+  return out;
+}
+
+List<(double, double)> _clipPolygonToRect(
+  List<(double, double)> poly,
+  double width,
+  double height,
+) {
+  var pts = _clipHalfPlane(poly, (x, _) => x >= 0.0, (ax, ay, bx, by) {
+    final dx = bx - ax;
+    final t = dx.abs() < 1e-9 ? 0.0 : -ax / dx;
+    return (0.0, ay + (by - ay) * t);
+  });
+  pts = _clipHalfPlane(pts, (x, _) => x <= width, (ax, ay, bx, by) {
+    final dx = bx - ax;
+    final t = dx.abs() < 1e-9 ? 0.0 : (width - ax) / dx;
+    return (width, ay + (by - ay) * t);
+  });
+  pts = _clipHalfPlane(pts, (_, y) => y >= 0.0, (ax, ay, bx, by) {
+    final dy = by - ay;
+    final t = dy.abs() < 1e-9 ? 0.0 : -ay / dy;
+    return (ax + (bx - ax) * t, 0.0);
+  });
+  pts = _clipHalfPlane(pts, (_, y) => y <= height, (ax, ay, bx, by) {
+    final dy = by - ay;
+    final t = dy.abs() < 1e-9 ? 0.0 : (height - ay) / dy;
+    return (ax + (bx - ax) * t, height);
+  });
+  if (pts.length < 3) return const [];
+
+  final dedup = <(double, double)>[];
+  for (final p in pts) {
+    if (dedup.isEmpty ||
+        (p.$1 - dedup.last.$1).abs() + (p.$2 - dedup.last.$2).abs() >= 1e-4) {
+      dedup.add(p);
+    }
+  }
+  if (dedup.length >= 2 &&
+      (dedup.first.$1 - dedup.last.$1).abs() +
+              (dedup.first.$2 - dedup.last.$2).abs() <
+          1e-4) {
+    dedup.removeLast();
+  }
+  if (dedup.length < 3) return const [];
+  return dedup;
+}
+
 final class _Shatter3dPiece {
   const _Shatter3dPiece({
-    required this.row,
-    required this.col,
-    required this.sub,
-    required this.x0,
-    required this.y0,
-    required this.x1,
-    required this.y1,
-    required this.x2,
-    required this.y2,
+    required this.vx,
+    required this.vy,
+    required this.lx,
+    required this.ly,
+    required this.vertexCount,
     required this.cx,
     required this.cy,
-    required this.lx0,
-    required this.ly0,
-    required this.lx1,
-    required this.ly1,
-    required this.lx2,
-    required this.ly2,
     required this.nx,
     required this.ny,
     required this.delayFactor,
@@ -212,23 +277,13 @@ final class _Shatter3dPiece {
     required this.fadeEnd,
   });
 
-  final int row;
-  final int col;
-  final int sub;
-  final double x0;
-  final double y0;
-  final double x1;
-  final double y1;
-  final double x2;
-  final double y2;
+  final Float64List vx;
+  final Float64List vy;
+  final Float64List lx;
+  final Float64List ly;
+  final int vertexCount;
   final double cx;
   final double cy;
-  final double lx0;
-  final double ly0;
-  final double lx1;
-  final double ly1;
-  final double lx2;
-  final double ly2;
   final double nx;
   final double ny;
   final double delayFactor;
@@ -246,6 +301,7 @@ final class _Shatter3dPiece {
 final class _Shatter3dMesh {
   _Shatter3dMesh({
     required this.size,
+    required this.shape,
     required this.tileSize,
     required this.origin,
     required this.seed,
@@ -253,10 +309,6 @@ final class _Shatter3dMesh {
     required this.maxScale,
     required this.rotation,
     required this.depth,
-    required this.rows,
-    required this.cols,
-    required this.cellW,
-    required this.cellH,
     required this.pieces,
     required this.order,
     required this.detached,
@@ -265,6 +317,7 @@ final class _Shatter3dMesh {
   });
 
   final Size size;
+  final EcTransitionShatter3dShape shape;
   final double tileSize;
   final Alignment origin;
   final int seed;
@@ -272,10 +325,6 @@ final class _Shatter3dMesh {
   final double maxScale;
   final double rotation;
   final double depth;
-  final int rows;
-  final int cols;
-  final double cellW;
-  final double cellH;
   final List<_Shatter3dPiece> pieces;
   final List<int> order;
   final List<bool> detached;
@@ -284,6 +333,7 @@ final class _Shatter3dMesh {
 
   bool matches({
     required Size size,
+    required EcTransitionShatter3dShape shape,
     required double tileSize,
     required Alignment origin,
     required int seed,
@@ -293,6 +343,7 @@ final class _Shatter3dMesh {
     required double depth,
   }) =>
       this.size == size &&
+      this.shape == shape &&
       this.tileSize == tileSize &&
       this.origin == origin &&
       this.seed == seed &&
@@ -303,6 +354,7 @@ final class _Shatter3dMesh {
 
   static _Shatter3dMesh build({
     required Size size,
+    required EcTransitionShatter3dShape shape,
     required double tileSize,
     required Alignment origin,
     required int seed,
@@ -311,12 +363,10 @@ final class _Shatter3dMesh {
     required double rotation,
     required double depth,
   }) {
-    final cols = (size.width / tileSize).round().clamp(2, 16);
-    final rows = (size.height / tileSize).round().clamp(2, 16);
-    final cellW = size.width / cols;
-    final cellH = size.height / rows;
-    final boundsCx = size.width * 0.5;
-    final boundsCy = size.height * 0.5;
+    final width = size.width;
+    final height = size.height;
+    final boundsCx = width * 0.5;
+    final boundsCy = height * 0.5;
     final maxRadial = math.max(
       1.0,
       math.sqrt(boundsCx * boundsCx + boundsCy * boundsCy),
@@ -324,24 +374,64 @@ final class _Shatter3dMesh {
     final maxRotRad = rotation * math.pi / 180.0;
     final scaleRange = math.max(0.001, maxScale - minScale);
     final originMag = math.sqrt(origin.x * origin.x + origin.y * origin.y);
+    final isHorizontalStrip =
+        shape == EcTransitionShatter3dShape.strip &&
+        origin.y.abs() > origin.x.abs();
+    final isVerticalStrip =
+        shape == EcTransitionShatter3dShape.strip && !isHorizontalStrip;
 
     final pieces = <_Shatter3dPiece>[];
 
-    _Shatter3dPiece makePiece({
+    void addPolygonPiece({
+      required List<(double, double)> rawPoly,
       required int row,
       required int col,
       required int sub,
-      required double x0,
-      required double y0,
-      required double x1,
-      required double y1,
-      required double x2,
-      required double y2,
+      bool clipToBounds = false,
     }) {
-      final cx = (x0 + x1 + x2) / 3.0;
-      final cy = (y0 + y1 + y2) / 3.0;
-      final nx = (cx / math.max(1.0, size.width)).clamp(0.0, 1.0);
-      final ny = (cy / math.max(1.0, size.height)).clamp(0.0, 1.0);
+      var pts = clipToBounds
+          ? _clipPolygonToRect(rawPoly, width, height)
+          : rawPoly;
+      if (pts.length < 3) return;
+
+      var signedArea2 = 0.0;
+      var cxSum = 0.0;
+      var cySum = 0.0;
+      final n = pts.length;
+      for (var i = 0; i < n; i++) {
+        final a = pts[i];
+        final b = pts[(i + 1) % n];
+        final cross = a.$1 * b.$2 - b.$1 * a.$2;
+        signedArea2 += cross;
+        cxSum += (a.$1 + b.$1) * cross;
+        cySum += (a.$2 + b.$2) * cross;
+      }
+      final area = signedArea2.abs() * 0.5;
+      if (area < 1.0) return;
+      if (signedArea2 < 0.0) {
+        pts = pts.reversed.toList();
+        signedArea2 = -signedArea2;
+        cxSum = -cxSum;
+        cySum = -cySum;
+      }
+
+      final cx = (cxSum / (3.0 * signedArea2)).clamp(0.0, width);
+      final cy = (cySum / (3.0 * signedArea2)).clamp(0.0, height);
+      final nx = (cx / math.max(1.0, width)).clamp(0.0, 1.0);
+      final ny = (cy / math.max(1.0, height)).clamp(0.0, 1.0);
+
+      final vx = Float64List(n);
+      final vy = Float64List(n);
+      final lx = Float64List(n);
+      final ly = Float64List(n);
+      for (var i = 0; i < n; i++) {
+        final px = pts[i].$1;
+        final py = pts[i].$2;
+        vx[i] = px;
+        vy[i] = py;
+        lx[i] = px - cx;
+        ly[i] = py - cy;
+      }
 
       final hBase = sub * 17;
       final randDelay = _shatterHash(row, col, hBase + 3, seed);
@@ -398,7 +488,19 @@ final class _Shatter3dMesh {
       var rotY = (randRy * 2.0 - 1.0) * maxRotRad;
       final rotZ = (randRz * 2.0 - 1.0) * maxRotRad * 0.45;
       final minTilt = 0.35 * maxRotRad;
-      if (maxRotRad > 1e-4 && rotX.abs() + rotY.abs() < minTilt) {
+      if (isVerticalStrip) {
+        rotX *= 0.35;
+        final stripTilt = 0.45 * maxRotRad;
+        if (maxRotRad > 1e-4 && rotY.abs() < stripTilt) {
+          rotY = rotY < 0.0 ? -stripTilt : stripTilt;
+        }
+      } else if (isHorizontalStrip) {
+        rotY *= 0.35;
+        final stripTilt = 0.45 * maxRotRad;
+        if (maxRotRad > 1e-4 && rotX.abs() < stripTilt) {
+          rotX = rotX < 0.0 ? -stripTilt : stripTilt;
+        }
+      } else if (maxRotRad > 1e-4 && rotX.abs() + rotY.abs() < minTilt) {
         if (rotX.abs() > rotY.abs()) {
           rotX = rotX < 0.0 ? -minTilt : minTilt;
         } else {
@@ -408,106 +510,276 @@ final class _Shatter3dMesh {
 
       final targetZ = (randZ * 2.0 - 0.85) * depth;
 
-      return _Shatter3dPiece(
-        row: row,
-        col: col,
-        sub: sub,
-        x0: x0,
-        y0: y0,
-        x1: x1,
-        y1: y1,
-        x2: x2,
-        y2: y2,
-        cx: cx,
-        cy: cy,
-        lx0: x0 - cx,
-        ly0: y0 - cy,
-        lx1: x1 - cx,
-        ly1: y1 - cy,
-        lx2: x2 - cx,
-        ly2: y2 - cy,
-        nx: nx,
-        ny: ny,
-        delayFactor: delayFactor,
-        targetScale: targetScale,
-        speed: speed,
-        scatterX: scatterX,
-        scatterY: scatterY,
-        targetZ: targetZ,
-        rotX: rotX,
-        rotY: rotY,
-        rotZ: rotZ,
-        fadeEnd: 0.72 + 0.28 * randFade,
+      pieces.add(
+        _Shatter3dPiece(
+          vx: vx,
+          vy: vy,
+          lx: lx,
+          ly: ly,
+          vertexCount: n,
+          cx: cx,
+          cy: cy,
+          nx: nx,
+          ny: ny,
+          delayFactor: delayFactor,
+          targetScale: targetScale,
+          speed: speed,
+          scatterX: scatterX,
+          scatterY: scatterY,
+          targetZ: targetZ,
+          rotX: rotX,
+          rotY: rotY,
+          rotZ: rotZ,
+          fadeEnd: 0.72 + 0.28 * randFade,
+        ),
       );
     }
 
-    for (var r = 0; r < rows; r++) {
-      final yTop = r * cellH;
-      final yBot = (r + 1) * cellH;
-      for (var c = 0; c < cols; c++) {
-        final xLeft = c * cellW;
-        final xRight = (c + 1) * cellW;
-        if ((r + c).isEven) {
-          pieces.add(
-            makePiece(
+    switch (shape) {
+      case EcTransitionShatter3dShape.triangle:
+        final cols = (width / tileSize).round().clamp(2, 16);
+        final rows = (height / tileSize).round().clamp(2, 16);
+        final cellW = width / cols;
+        final cellH = height / rows;
+        for (var r = 0; r < rows; r++) {
+          final yTop = r * cellH;
+          final yBot = (r + 1) * cellH;
+          for (var c = 0; c < cols; c++) {
+            final xLeft = c * cellW;
+            final xRight = (c + 1) * cellW;
+            if ((r + c).isEven) {
+              addPolygonPiece(
+                rawPoly: [(xLeft, yTop), (xRight, yTop), (xRight, yBot)],
+                row: r,
+                col: c,
+                sub: 0,
+              );
+              addPolygonPiece(
+                rawPoly: [(xLeft, yTop), (xRight, yBot), (xLeft, yBot)],
+                row: r,
+                col: c,
+                sub: 1,
+              );
+            } else {
+              addPolygonPiece(
+                rawPoly: [(xLeft, yTop), (xRight, yTop), (xLeft, yBot)],
+                row: r,
+                col: c,
+                sub: 0,
+              );
+              addPolygonPiece(
+                rawPoly: [(xRight, yTop), (xRight, yBot), (xLeft, yBot)],
+                row: r,
+                col: c,
+                sub: 1,
+              );
+            }
+          }
+        }
+      case EcTransitionShatter3dShape.square:
+        final cols = (width / tileSize).round().clamp(2, 16);
+        final rows = (height / tileSize).round().clamp(2, 16);
+        final cellW = width / cols;
+        final cellH = height / rows;
+        for (var r = 0; r < rows; r++) {
+          final yTop = r * cellH;
+          final yBot = (r + 1) * cellH;
+          for (var c = 0; c < cols; c++) {
+            final xLeft = c * cellW;
+            final xRight = (c + 1) * cellW;
+            addPolygonPiece(
+              rawPoly: [
+                (xLeft, yTop),
+                (xRight, yTop),
+                (xRight, yBot),
+                (xLeft, yBot),
+              ],
               row: r,
               col: c,
               sub: 0,
-              x0: xLeft,
-              y0: yTop,
-              x1: xRight,
-              y1: yTop,
-              x2: xRight,
-              y2: yBot,
-            ),
-          );
-          pieces.add(
-            makePiece(
+            );
+          }
+        }
+      case EcTransitionShatter3dShape.shard:
+        final cols = (width / tileSize).round().clamp(2, 16);
+        final rows = (height / tileSize).round().clamp(2, 16);
+        final cellW = width / cols;
+        final cellH = height / rows;
+        final gridCols = cols + 1;
+        final gridX = Float64List((rows + 1) * gridCols);
+        final gridY = Float64List((rows + 1) * gridCols);
+        for (var r = 0; r <= rows; r++) {
+          for (var c = 0; c <= cols; c++) {
+            final idx = r * gridCols + c;
+            var x = c * cellW;
+            var y = r * cellH;
+            if (r > 0 && r < rows && c > 0 && c < cols) {
+              x += (_shatterHash(r, c, 1, seed) * 2.0 - 1.0) * 0.32 * cellW;
+              y += (_shatterHash(r, c, 2, seed) * 2.0 - 1.0) * 0.32 * cellH;
+            }
+            gridX[idx] = x;
+            gridY[idx] = y;
+          }
+        }
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            final tl = r * gridCols + c;
+            final tr = tl + 1;
+            final bl = (r + 1) * gridCols + c;
+            final br = bl + 1;
+            final pTl = (gridX[tl], gridY[tl]);
+            final pTr = (gridX[tr], gridY[tr]);
+            final pBl = (gridX[bl], gridY[bl]);
+            final pBr = (gridX[br], gridY[br]);
+            if ((r + c).isEven) {
+              addPolygonPiece(rawPoly: [pTl, pTr, pBr], row: r, col: c, sub: 0);
+              addPolygonPiece(rawPoly: [pTl, pBr, pBl], row: r, col: c, sub: 1);
+            } else {
+              addPolygonPiece(rawPoly: [pTl, pTr, pBl], row: r, col: c, sub: 0);
+              addPolygonPiece(rawPoly: [pTr, pBr, pBl], row: r, col: c, sub: 1);
+            }
+          }
+        }
+      case EcTransitionShatter3dShape.strip:
+        if (isHorizontalStrip) {
+          final count = (height / tileSize).round().clamp(3, 18);
+          final step = height / count;
+          for (var r = 0; r < count; r++) {
+            final y0 = r * step;
+            final y1 = (r + 1) * step;
+            addPolygonPiece(
+              rawPoly: [(0.0, y0), (width, y0), (width, y1), (0.0, y1)],
               row: r,
-              col: c,
-              sub: 1,
-              x0: xLeft,
-              y0: yTop,
-              x1: xRight,
-              y1: yBot,
-              x2: xLeft,
-              y2: yBot,
-            ),
-          );
+              col: 0,
+              sub: 0,
+            );
+          }
         } else {
-          pieces.add(
-            makePiece(
-              row: r,
+          final count = (width / tileSize).round().clamp(3, 18);
+          final step = width / count;
+          for (var c = 0; c < count; c++) {
+            final x0 = c * step;
+            final x1 = (c + 1) * step;
+            addPolygonPiece(
+              rawPoly: [(x0, 0.0), (x1, 0.0), (x1, height), (x0, height)],
+              row: 0,
               col: c,
               sub: 0,
-              x0: xLeft,
-              y0: yTop,
-              x1: xRight,
-              y1: yTop,
-              x2: xLeft,
-              y2: yBot,
-            ),
-          );
-          pieces.add(
-            makePiece(
-              row: r,
-              col: c,
-              sub: 1,
-              x0: xRight,
-              y0: yTop,
-              x1: xRight,
-              y1: yBot,
-              x2: xLeft,
-              y2: yBot,
-            ),
+            );
+          }
+        }
+      case EcTransitionShatter3dShape.slice:
+        final double angle;
+        if (originMag < 1e-6) {
+          angle = 0.38;
+        } else {
+          final slant = (_shatterHash(0, 0, 19, seed) * 2.0 - 1.0) * 0.38;
+          angle = math.atan2(origin.y, origin.x) + slant;
+        }
+        final ax = math.cos(angle);
+        final ay = math.sin(angle);
+        final px = -ay;
+        final py = ax;
+        final corners = [
+          (0.0, 0.0),
+          (width, 0.0),
+          (width, height),
+          (0.0, height),
+        ];
+        var minP = double.infinity;
+        var maxP = double.negativeInfinity;
+        for (final pt in corners) {
+          final proj = pt.$1 * ax + pt.$2 * ay;
+          if (proj < minP) minP = proj;
+          if (proj > maxP) maxP = proj;
+        }
+        final span = math.max(1.0, maxP - minP);
+        final count = (span / tileSize).round().clamp(3, 16);
+        final step = span / count;
+        final cuts = Float64List(count + 1);
+        cuts[0] = minP - 1.0;
+        cuts[count] = maxP + 1.0;
+        for (var k = 1; k < count; k++) {
+          final jitter =
+              (_shatterHash(k, 0, 21, seed) * 2.0 - 1.0) * 0.34 * step;
+          cuts[k] = minP + k * step + jitter;
+        }
+        final perpCenter = boundsCx * px + boundsCy * py;
+        final big = math.max(width, height) * 2.5 + 100.0;
+        for (var k = 0; k < count; k++) {
+          final c0 = cuts[k];
+          final c1 = cuts[k + 1];
+          final q0 = perpCenter - big;
+          final q1 = perpCenter + big;
+          addPolygonPiece(
+            rawPoly: [
+              (c0 * ax + q0 * px, c0 * ay + q0 * py),
+              (c1 * ax + q0 * px, c1 * ay + q0 * py),
+              (c1 * ax + q1 * px, c1 * ay + q1 * py),
+              (c0 * ax + q1 * px, c0 * ay + q1 * py),
+            ],
+            row: k,
+            col: 0,
+            sub: 0,
+            clipToBounds: true,
           );
         }
-      }
+      case EcTransitionShatter3dShape.hexagon:
+        final sqrt3 = math.sqrt(3.0);
+        final minR = math.max(width / (1.5 * 14.0), height / (sqrt3 * 14.0));
+        final rHex = math.max(12.0, math.max(tileSize * 0.62, minR));
+        final dx = 1.5 * rHex;
+        final dy = sqrt3 * rHex;
+        final maxCol = (width / dx).ceil() + 1;
+        final maxRow = (height / dy).ceil() + 1;
+        for (var col = -1; col <= maxCol; col++) {
+          final cx = col * dx;
+          final yOff = col.isOdd ? dy * 0.5 : 0.0;
+          for (var row = -1; row <= maxRow; row++) {
+            final cy = row * dy + yOff;
+            final hex = <(double, double)>[
+              for (var k = 0; k < 6; k++)
+                (
+                  cx + rHex * math.cos(k * math.pi / 3.0),
+                  cy + rHex * math.sin(k * math.pi / 3.0),
+                ),
+            ];
+            addPolygonPiece(
+              rawPoly: hex,
+              row: row + 2,
+              col: col + 2,
+              sub: 0,
+              clipToBounds: true,
+            );
+          }
+        }
+      case EcTransitionShatter3dShape.diamond:
+        final h = math.max(
+          12.0,
+          math.max(tileSize * 0.72, math.max(width, height) / 14.0),
+        );
+        final maxR = (height / h).ceil() + 1;
+        final maxC = (width / (2.0 * h)).ceil() + 1;
+        for (var r = -1; r <= maxR; r++) {
+          final cy = r * h;
+          final xOff = r.isOdd ? h : 0.0;
+          for (var c = -1; c <= maxC; c++) {
+            final cx = c * 2.0 * h + xOff;
+            addPolygonPiece(
+              rawPoly: [(cx, cy - h), (cx + h, cy), (cx, cy + h), (cx - h, cy)],
+              row: r + 2,
+              col: c + 2,
+              sub: 0,
+              clipToBounds: true,
+            );
+          }
+        }
     }
 
     final count = pieces.length;
     return _Shatter3dMesh(
       size: size,
+      shape: shape,
       tileSize: tileSize,
       origin: origin,
       seed: seed,
@@ -515,10 +787,6 @@ final class _Shatter3dMesh {
       maxScale: maxScale,
       rotation: rotation,
       depth: depth,
-      rows: rows,
-      cols: cols,
-      cellW: cellW,
-      cellH: cellH,
       pieces: pieces,
       order: List<int>.filled(count, 0),
       detached: List<bool>.filled(count, false),
@@ -532,6 +800,7 @@ final class _EcShatter3dTransitionWidget extends SingleChildRenderObjectWidget {
   const _EcShatter3dTransitionWidget({
     required this.animation,
     required this.origin,
+    required this.shape,
     required this.tileSize,
     required this.scatter,
     required this.depth,
@@ -553,6 +822,7 @@ final class _EcShatter3dTransitionWidget extends SingleChildRenderObjectWidget {
 
   final Animation<double> animation;
   final Alignment origin;
+  final EcTransitionShatter3dShape shape;
   final double tileSize;
   final double scatter;
   final double depth;
@@ -575,6 +845,7 @@ final class _EcShatter3dTransitionWidget extends SingleChildRenderObjectWidget {
       _RenderEcShatter3dTransition(
         animation: animation,
         origin: origin,
+        shape: shape,
         tileSize: tileSize,
         scatter: scatter,
         depth: depth,
@@ -602,6 +873,7 @@ final class _EcShatter3dTransitionWidget extends SingleChildRenderObjectWidget {
       ..animation = animation
       ..updateConfig(
         origin: origin,
+        shape: shape,
         tileSize: tileSize,
         scatter: scatter,
         depth: depth,
@@ -626,6 +898,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
   _RenderEcShatter3dTransition({
     required super.animation,
     required this._origin,
+    required this._shape,
     required this._tileSize,
     required this._scatter,
     required this._depth,
@@ -645,6 +918,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
   });
 
   Alignment _origin;
+  EcTransitionShatter3dShape _shape;
   double _tileSize;
   double _scatter;
   double _depth;
@@ -674,6 +948,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
 
   void updateConfig({
     required Alignment origin,
+    required EcTransitionShatter3dShape shape,
     required double tileSize,
     required double scatter,
     required double depth,
@@ -693,6 +968,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
   }) {
     final snapshotInvalid = color != null || _color != color;
     _origin = origin;
+    _shape = shape;
     _tileSize = tileSize;
     _scatter = scatter;
     _depth = depth;
@@ -811,28 +1087,26 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
     return Color.lerp(start, end, t) ?? start;
   }
 
-  void _addExpandedTriangle(ui.Path path, _Shatter3dPiece p) {
-    const pad = 0.4;
-    void addVert(double x, double y, bool move) {
+  void _addExpandedPolygon(ui.Path path, _Shatter3dPiece p) {
+    const pad = 0.45;
+    for (var i = 0; i < p.vertexCount; i++) {
+      final x = p.vx[i];
+      final y = p.vy[i];
       final dx = x - p.cx;
       final dy = y - p.cy;
       final d = math.sqrt(dx * dx + dy * dy);
       final vx = d > 1e-4 ? x + (dx / d) * pad : x;
       final vy = d > 1e-4 ? y + (dy / d) * pad : y;
-      if (move) {
+      if (i == 0) {
         path.moveTo(vx, vy);
       } else {
         path.lineTo(vx, vy);
       }
     }
-
-    addVert(p.x0, p.y0, true);
-    addVert(p.x1, p.y1, false);
-    addVert(p.x2, p.y2, false);
     path.close();
   }
 
-  void _paintTriangles(
+  void _paintFacets(
     Canvas canvas,
     Offset offset,
     _Shatter3dMesh mesh,
@@ -855,10 +1129,16 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
       order[j + 1] = keyIdx;
     }
 
-    final vertexCount = activeCount * 3;
-    final pos = Float32List(vertexCount * 2);
-    final cols = Int32List(vertexCount);
-    final uvs = useShader ? Float32List(vertexCount * 2) : null;
+    final pieces = mesh.pieces;
+    var totalVerts = 0;
+    for (var k = 0; k < activeCount; k++) {
+      totalVerts += (pieces[order[k]].vertexCount - 2) * 3;
+    }
+    if (totalVerts <= 0) return;
+
+    final pos = Float32List(totalVerts * 2);
+    final cols = Int32List(totalVerts);
+    final uvs = useShader ? Float32List(totalVerts * 2) : null;
     final img = useShader ? _snapshot! : null;
     final imgW = img?.width.toDouble() ?? 1.0;
     final imgH = img?.height.toDouble() ?? 1.0;
@@ -867,9 +1147,9 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
     final hasPerspective = _perspective > 1e-6;
     final focal = hasPerspective ? 1.0 / _perspective : 1.0;
     final maxZ = focal * 0.78;
-    final pieces = mesh.pieces;
     final localRs = mesh.localRs;
 
+    var vCursor = 0;
     for (var k = 0; k < activeCount; k++) {
       final idx = order[k];
       final p = pieces[idx];
@@ -920,7 +1200,6 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
       final cosZ = math.cos(az);
       final sinZ = math.sin(az);
 
-      // R = Rz * Ry * Rx applied to local basis vectors ex=(1,0,0), ey=(0,1,0), ez=(0,0,1).
       final exX = cosZ * cosY;
       final exY = sinZ * cosY;
       final exZ = -sinY;
@@ -978,19 +1257,12 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
         argb = (a << 24) | (baseR << 16) | (baseG << 8) | baseB;
       }
 
-      final vBase = k * 3;
-      final lxList = [p.lx0, p.lx1, p.lx2];
-      final lyList = [p.ly0, p.ly1, p.ly2];
-      final sampleU = useShader
-          ? (p.nx * imgW).clamp(0.5, math.max(0.5, imgW - 0.5))
-          : 0.0;
-      final sampleV = useShader
-          ? (p.ny * imgH).clamp(0.5, math.max(0.5, imgH - 0.5))
-          : 0.0;
-
-      for (var m = 0; m < 3; m++) {
-        final sxLocal = lxList[m] * pieceScale;
-        final syLocal = lyList[m] * pieceScale;
+      final n = p.vertexCount;
+      final projX = Float64List(n);
+      final projY = Float64List(n);
+      for (var m = 0; m < n; m++) {
+        final sxLocal = p.lx[m] * pieceScale;
+        final syLocal = p.ly[m] * pieceScale;
         final wx = worldCx + sxLocal * exX + syLocal * eyX;
         final wy = worldCy + sxLocal * exY + syLocal * eyY;
         final wz = worldCz + sxLocal * exZ + syLocal * eyZ;
@@ -1001,13 +1273,30 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
         } else {
           pScale = 1.0;
         }
-        final o = (vBase + m) * 2;
-        pos[o] = vpX + (wx - vpX) * pScale;
-        pos[o + 1] = vpY + (wy - vpY) * pScale;
-        cols[vBase + m] = argb;
-        if (uvs != null) {
-          uvs[o] = sampleU.toDouble();
-          uvs[o + 1] = sampleV.toDouble();
+        projX[m] = vpX + (wx - vpX) * pScale;
+        projY[m] = vpY + (wy - vpY) * pScale;
+      }
+
+      final sampleU = useShader
+          ? (p.nx * imgW).clamp(0.5, math.max(0.5, imgW - 0.5)).toDouble()
+          : 0.0;
+      final sampleV = useShader
+          ? (p.ny * imgH).clamp(0.5, math.max(0.5, imgH - 0.5)).toDouble()
+          : 0.0;
+
+      // Fan-triangulate the convex polygon around vertex 0.
+      for (var t = 1; t < n - 1; t++) {
+        final tri = [0, t, t + 1];
+        for (final vi in tri) {
+          final o = vCursor * 2;
+          pos[o] = projX[vi];
+          pos[o + 1] = projY[vi];
+          cols[vCursor] = argb;
+          if (uvs != null) {
+            uvs[o] = sampleU;
+            uvs[o + 1] = sampleV;
+          }
+          vCursor++;
         }
       }
     }
@@ -1056,6 +1345,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
     if (mesh == null ||
         !mesh.matches(
           size: size,
+          shape: _shape,
           tileSize: _tileSize,
           origin: _origin,
           seed: _seed,
@@ -1066,6 +1356,7 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
         )) {
       mesh = _Shatter3dMesh.build(
         size: size,
+        shape: _shape,
         tileSize: _tileSize,
         origin: _origin,
         seed: _seed,
@@ -1127,40 +1418,28 @@ final class _RenderEcShatter3dTransition extends _RenderEcTransitionBox {
       _clipLayer.layer = null;
     } else {
       _maskPath.reset();
-      const pad = 0.4;
-      final maxW = size.width + _clipOverflow;
-      final maxH = size.height + _clipOverflow;
-      final minXY = -_clipOverflow;
-      for (var rIdx = 0; rIdx < mesh.rows; rIdx++) {
-        for (var cIdx = 0; cIdx < mesh.cols; cIdx++) {
-          final i0 = (rIdx * mesh.cols + cIdx) * 2;
-          final i1 = i0 + 1;
-          final d0 = detached[i0];
-          final d1 = detached[i1];
-          if (!d0 && !d1) {
-            final left = math.max(minXY, cIdx * mesh.cellW - pad);
-            final top = math.max(minXY, rIdx * mesh.cellH - pad);
-            final right = math.min(maxW, (cIdx + 1) * mesh.cellW + pad);
-            final bottom = math.min(maxH, (rIdx + 1) * mesh.cellH + pad);
-            _maskPath.addRect(Rect.fromLTRB(left, top, right, bottom));
-          } else if (!d0) {
-            _addExpandedTriangle(_maskPath, pieces[i0]);
-          } else if (!d1) {
-            _addExpandedTriangle(_maskPath, pieces[i1]);
-          }
+      for (var i = 0; i < pieces.length; i++) {
+        if (!detached[i]) {
+          _addExpandedPolygon(_maskPath, pieces[i]);
         }
       }
+      final minXY = -_clipOverflow;
       _clipLayer.layer = context.pushClipPath(
         needsCompositing,
         offset,
-        Rect.fromLTRB(minXY, minXY, maxW, maxH),
+        Rect.fromLTRB(
+          minXY,
+          minXY,
+          size.width + _clipOverflow,
+          size.height + _clipOverflow,
+        ),
         _maskPath,
         super.paint,
         oldLayer: _clipLayer.layer,
       );
     }
 
-    _paintTriangles(context.canvas, offset, mesh, activeCount, useShader);
+    _paintFacets(context.canvas, offset, mesh, activeCount, useShader);
   }
 
   @override

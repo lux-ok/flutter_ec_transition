@@ -15,7 +15,7 @@
 | `lux-ok/ec_sim_dart` | public | `v0.1.0`（目前僅 `main`） | `sdk: ^3.14.0` | **純 Dart 共用數學與模擬底座**（未來改採多入口匯出） |
 | `lux-ok/ec_backdrop_flutter` | public | 既有 | Flutter | 動態背景渲染殼，依賴 `ec_sim_dart` |
 | `lux-ok/ec_backdrop_jaspr` | public | 既有 | Jaspr | 動態背景 Web 渲染殼，依賴 `ec_sim_dart` |
-| `lux-ok/ec_transition_flutter` | public | `v0.8.2`（`dev` @ `1fa5a97`） | `sdk: ^3.14.0` / `flutter: >=3.50.0` | Flutter 轉場原語與殼組件（19 個正交效果，含 `shatter3d`、`gridReveal`） |
+| `lux-ok/ec_transition_flutter` | public | `0.0.1-alpha.1`、`publish_to: none`（`dev`） | `sdk: ^3.14.0` / `flutter: >=3.50.0` | Flutter 轉場原語與殼組件（19 個正交效果，含 `shatter3d`、`gridReveal`） |
 | `lux-ok/ec_transition_jaspr` | public | `v0.0.1-alpha.1`（`dev` @ `7f71cfb`） | `sdk: ^3.14.0` / `jaspr: ^0.23.0` | Jaspr Web 轉場原語與殼組件（18 個正交效果，SSR 安全） |
 | `lux-ok/ec_layout_flutter` | private | 既有 | Flutter | 佈局系統，依賴 `ec_transition_flutter` |
 | `lux-ok/ec_layout_material_flutter` | private | 既有 | Flutter | Material 3 預設樣式層，依賴 `ec_layout_flutter` / `ec_transition_flutter` |

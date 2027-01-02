@@ -1,6 +1,12 @@
-## 0.8.2
+## 0.0.1-alpha.1
 
-* **Breaking change**: Renamed package and repository from `flutter_ec_transition` to `ec_transition_flutter` (`package:ec_transition_flutter/ec_transition_flutter.dart`), including example, demo app, 6-platform runners, documentation, and GitHub Pages / CI workflows.
+* **Breaking change**: Renamed package and repository from `flutter_ec_transition` to `ec_transition_flutter` (`package:ec_transition_flutter/ec_transition_flutter.dart`), including example, demo app, 6-platform runners, documentation, and GitHub Pages / CI workflows. Reset version to `0.0.1-alpha.1` (`publish_to: none`) to align with `ec_transition_jaspr` prior to initial pub.dev publication under the new package name.
+* **Breaking change**: Replaced 4-way `AxisDirection` with 2D `origin` (`AlignmentGeometry`, supporting 4 edges, center, 4 corners, arbitrary coordinates, and RTL `AlignmentDirectional`) plus per-effect `anchor` pivot overrides; renamed `EcAnimatedTransition` to `EcTransitionAnimated`.
+* Added `EcTransitionSwitcher` (key-driven N-state switcher with zero routing dependency), `EcTransition.shatter3d` (7 convex-polygon shapes via `EcTransitionShatter3dShape` with Sutherland–Hodgman border clipping), `EcTransition.gridReveal` (6 perforated/lattice shapes via `EcTransitionGridRevealShape` with `invert`, `randomness`, and `angle`), and GitHub Pages `version.json` cache-busting.
+
+---
+
+### Legacy History (`flutter_ec_transition`)
 
 ## 0.8.1
 

@@ -6,6 +6,8 @@
 
 Declarative animations, dual-side flips, page routes, and 1:1 gesture-driven transitions for Flutter — **zero third-party dependencies** (pure `widgets` layer).
 
+> Work in progress (`publish_to: none`, `v0.0.1-alpha.1`). Development takes place on `dev` and releases merge `dev` → `main`.
+
 ### What You Can Build
 
 - **Animated panels & banners**: Show or hide any widget with `EcTransitionAnimated` (optional `State` preservation when hidden).
@@ -104,27 +106,16 @@ Every built-in transition also provides a matching static builder (`EcTransition
 
 ## Installation
 
-### From pub.dev (Recommended)
+`ec_transition_flutter` is currently in pre-release (`publish_to: none`, `v0.0.1-alpha.1`). Automated pub.dev publishing under the new package name is planned after `0.1.0` stabilizes.
 
-```bash
-flutter pub add ec_transition_flutter
-```
-
-Or add it to your `pubspec.yaml`:
-
-```yaml
-dependencies:
-  ec_transition_flutter: ^0.8.2
-```
-
-### From Git (Fallback)
+### From Git (Current)
 
 ```yaml
 dependencies:
   ec_transition_flutter:
     git:
       url: https://github.com/lux-ok/ec_transition_flutter.git
-      ref: v0.8.2
+      ref: dev
 ```
 
 Then import:
